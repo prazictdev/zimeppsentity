@@ -52,8 +52,8 @@ export const TENDER_FIELD_HELP = {
     ],
   },
   bidopeningtype_id: {
-    title: 'Bid opening type',
-    intro: 'How and when bids will be opened (e.g. single-stage, two-envelope). Choose the option configured for your organisation’s process.',
+    title: 'Bid opening process',
+    intro: 'The system determines this from the procurement group, procurement method and consultancy selection method. It is not a separate user choice.',
   },
   contracttype: {
     title: 'Contract type',

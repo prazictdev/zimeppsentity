@@ -295,15 +295,17 @@
               </label>
             </label>
 
-            <label class="fieldset">
-              <TendersFieldLegend help-key="bidopeningtype_id" label="Bid opening type" />
-              <select v-model="form.bidopeningtype_id" class="select select-bordered w-full">
-                <option :value="null">—</option>
-                <option v-for="b in bidOpeningTypes" :key="b.id" :value="b.id">
-                  {{ b.code }} — {{ b.name }}
-                </option>
-              </select>
-            </label>
+            <div class="fieldset">
+              <TendersFieldLegend help-key="bidopeningtype_id" label="Bid opening process" />
+              <div role="status" class="alert alert-soft min-h-12 border border-base-300">
+                <Icon name="lucide:workflow" class="h-5 w-5 shrink-0 text-info" />
+                <div>
+                  <p class="font-medium">{{ derivedBidOpeningProcess.label }}</p>
+                  <p class="mt-0.5 text-xs text-base-content/60">{{ derivedBidOpeningProcess.description }}</p>
+                </div>
+              </div>
+              <span class="label text-xs text-base-content/60">Calculated automatically from the procurement group, method and selection method.</span>
+            </div>
             <label class="fieldset">
               <TendersFieldLegend help-key="contracttype" label="Contract type" />
               <select
@@ -909,6 +911,72 @@ const availableProcurementMethods = computed(() => form.value.procurementgroup_i
   : procurementMethods.value)
 const isRfpMethod = computed(() => selectedMethod.value?.code === 'RFP')
 const selectedSelectionMapping = computed(() => evaluationMethods.value.find(mapping => mapping.bidevaluationmethod_id === form.value.bidevaluationmethod_id) ?? null)
+const selectedSelectionCode = computed(() => String(selectedSelectionMapping.value?.bid_evaluation_method?.code ?? '').toUpperCase())
+const procurementMethodIdentity = computed(() => `${selectedMethod.value?.code ?? ''} ${selectedMethod.value?.name ?? ''}`.trim().toUpperCase())
+const derivedBidOpeningProcess = computed(() => {
+  if (!selectedGroup.value || !selectedMethod.value) {
+    return {
+      code: null,
+      label: 'Awaiting procurement classification',
+      description: 'Select a procurement group and method to determine the opening process.',
+      openingTypeId: null,
+    }
+  }
+
+  if (selectedMethod.value.code === 'DP' || procurementMethodIdentity.value.includes('DIRECT')) {
+    return {
+      code: null,
+      label: 'Not applicable — direct procurement',
+      description: 'Direct procurement does not use a competitive bid-opening process.',
+      openingTypeId: null,
+    }
+  }
+
+  if (isConsultancyGroup.value && !selectedSelectionCode.value) {
+    return {
+      code: null,
+      label: 'Awaiting consultancy selection method',
+      description: 'Select QCBS, LCS, QBS or another configured method to determine the proposal-opening workflow.',
+      openingTypeId: null,
+    }
+  }
+
+  if (isConsultancyGroup.value && selectedSelectionCode.value === 'QBS') {
+    return {
+      code: null,
+      label: 'Technical-first QBS workflow',
+      description: 'Technical proposals are evaluated first; the highest-ranked consultant proceeds to the financial proposal and negotiation stage.',
+      openingTypeId: null,
+    }
+  }
+
+  let code = 'SSSO'
+  if (['TSB', '2SCB'].includes(String(selectedMethod.value.code).toUpperCase())
+    || procurementMethodIdentity.value.includes('TWO STAGE')
+    || procurementMethodIdentity.value.includes('TWO-STAGE')) {
+    code = 'MSMO'
+  } else if (isConsultancyGroup.value || selectedMethod.value.code === 'RFP') {
+    code = 'SSMO'
+  }
+
+  const openingType = bidOpeningTypes.value.find(type => String(type.code).toUpperCase() === code)
+  const display = {
+    SSSO: {
+      label: 'One-stage, single-envelope',
+      description: 'Each bidder submits once and the complete bid is opened in one opening.',
+    },
+    SSMO: {
+      label: 'One-stage, separate technical and financial openings',
+      description: 'Technical and financial proposals share one submission deadline but are opened and evaluated separately.',
+    },
+    MSMO: {
+      label: 'Two-stage competitive bidding',
+      description: 'Initial technical solutions and final priced bids are submitted and opened in separate stages.',
+    },
+  }[code]
+
+  return { code, ...display, openingTypeId: openingType?.id ?? null }
+})
 const isRfqMethod = computed(() => {
   const identity = `${selectedMethod.value?.code ?? ''} ${selectedMethod.value?.name ?? ''}`.toUpperCase()
   return identity.includes('RFQ') || identity.includes('REQUEST FOR QUOT')
@@ -924,6 +992,14 @@ const bidSecuritySectionClass = computed(() => {
   }
   return 'border-primary/20 bg-primary/5'
 })
+
+watch(
+  derivedBidOpeningProcess,
+  process => {
+    form.value.bidopeningtype_id = process.openingTypeId
+  },
+  { immediate: true },
+)
 
 watch(
   () => form.value.procurementmethod_id,
