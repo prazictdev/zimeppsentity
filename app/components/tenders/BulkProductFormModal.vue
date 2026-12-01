@@ -86,8 +86,8 @@
 
                       <div class="mt-3 space-y-2">
                         <div v-for="(specification, specificationIndex) in row.specifications" :key="specification.key" class="grid gap-2 rounded-field border border-base-200 p-3 md:grid-cols-[minmax(12rem,1fr)_minmax(14rem,1.4fr)_12rem_auto] md:items-center">
-                          <input v-model="specification.label" type="text" maxlength="255" class="input input-sm w-full" :aria-label="`Specification ${specificationIndex + 1} name for product ${index + 1}`" placeholder="Specification name" />
-                          <input v-model="specification.value" type="text" maxlength="5000" class="input input-sm w-full" :aria-label="`Specification ${specificationIndex + 1} value for product ${index + 1}`" placeholder="Required value" />
+                          <input v-model="specification.label" type="text" maxlength="255" class="input input-sm w-full" :aria-label="`Spec ${specificationIndex + 1} name for product ${index + 1}`" placeholder="Spec name e.g. CPU" />
+                          <input v-model="specification.value" type="text" maxlength="5000" class="input input-sm w-full" :aria-label="`Required property for spec ${specificationIndex + 1} on product ${index + 1}`" placeholder="Required property e.g. Core i5" />
                           <select v-model="specification.acceptance_policy" class="select select-sm w-full" :aria-label="`Acceptance policy for specification ${specificationIndex + 1}`">
                             <option value="MANDATORY">EXACT MATCH</option>
                             <option value="EQUIVALENT_ALLOWED">Minimum to SPEC</option>
