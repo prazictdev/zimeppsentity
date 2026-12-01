@@ -68,26 +68,30 @@
           <p v-if="errors.support_mechanism" class="text-xs text-error">{{ errors.support_mechanism }}</p>
 
           <div v-if="form.support_mechanism === 'SUPPORTING_DOCUMENT'" class="rounded-box border border-dashed border-base-300 bg-base-200/20 p-4">
-            <label class="fieldset mb-3 max-w-sm">
-              <TendersFieldLegend help-key="user_requisition_date" label="User requisition date" />
-              <input v-model="form.user_requisition_date" type="date" class="input input-bordered w-full" :class="errors.user_requisition_date ? 'input-error' : ''" required>
-              <span v-if="errors.user_requisition_date" class="label text-xs text-error">{{ errors.user_requisition_date }}</span>
-            </label>
-            <label class="fieldset">
-              <span class="fieldset-legend">Supporting document <span class="font-normal text-base-content/45">(optional)</span></span>
-              <input type="file" class="file-input file-input-bordered w-full" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" :disabled="submitting" @change="selectSupportingDocument">
-              <span class="label text-xs text-base-content/50">PDF, Word, Excel, PNG or JPEG. The document is retained with the tender intake record.</span>
-            </label>
-            <div v-if="supportingDocumentFile || form.supporting_document_name" class="mt-2 flex items-center gap-2 text-sm text-success">
-              <Icon name="lucide:paperclip" class="h-4 w-4" />
-              <span>{{ supportingDocumentFile?.name ?? form.supporting_document_name }}</span>
-              <button v-if="!supportingDocumentFile && props.tenderUuid" type="button" class="btn btn-ghost btn-xs" :disabled="openingSupportingDocument" @click="openSupportingDocument">
-                <span v-if="openingSupportingDocument" class="loading loading-spinner loading-xs" />
-                <Icon v-else name="lucide:external-link" class="h-3.5 w-3.5" />
-                View
-              </button>
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
+              <label class="fieldset">
+                <TendersFieldLegend help-key="user_requisition_date" label="User requisition date" />
+                <input v-model="form.user_requisition_date" type="date" class="input input-bordered w-full" :class="errors.user_requisition_date ? 'input-error' : ''" required>
+                <span v-if="errors.user_requisition_date" class="label text-xs text-error">{{ errors.user_requisition_date }}</span>
+              </label>
+              <div>
+                <label class="fieldset">
+                  <span class="fieldset-legend">Supporting document <span class="font-normal text-base-content/45">(optional)</span></span>
+                  <input type="file" class="file-input file-input-bordered w-full" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" :disabled="submitting" @change="selectSupportingDocument">
+                  <span class="label text-xs text-base-content/50">PDF, Word, Excel, PNG or JPEG. The document is retained with the tender intake record.</span>
+                </label>
+                <div v-if="supportingDocumentFile || form.supporting_document_name" class="mt-2 flex items-center gap-2 text-sm text-success">
+                  <Icon name="lucide:paperclip" class="h-4 w-4" />
+                  <span>{{ supportingDocumentFile?.name ?? form.supporting_document_name }}</span>
+                  <button v-if="!supportingDocumentFile && props.tenderUuid" type="button" class="btn btn-ghost btn-xs" :disabled="openingSupportingDocument" @click="openSupportingDocument">
+                    <span v-if="openingSupportingDocument" class="loading loading-spinner loading-xs" />
+                    <Icon v-else name="lucide:external-link" class="h-3.5 w-3.5" />
+                    View
+                  </button>
+                </div>
+                <p v-if="errors.supporting_document" class="mt-2 text-xs text-error">{{ errors.supporting_document }}</p>
+              </div>
             </div>
-            <p v-if="errors.supporting_document" class="mt-2 text-xs text-error">{{ errors.supporting_document }}</p>
           </div>
 
           <div v-else class="grid gap-4 rounded-box border border-base-200 bg-base-200/20 p-4">
@@ -177,7 +181,7 @@
               </p>
             </div>
           </header>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <label class="fieldset">
               <TendersFieldLegend help-key="project_id" label="Project" />
               <select v-model="form.project_id" class="select select-bordered w-full" required>
@@ -207,7 +211,7 @@
                 </option>
               </select>
             </label>
-            <label class="fieldset sm:col-span-2">
+            <label class="fieldset">
               <TendersFieldLegend help-key="delivery" label="Delivery expectations" />
               <input
                 v-model="form.delivery"
@@ -236,8 +240,8 @@
               </p>
             </div>
           </header>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <label class="fieldset sm:col-span-2">
+          <div class="grid grid-cols-1 gap-4">
+            <label class="fieldset">
               <TendersFieldLegend help-key="procurementgroup_id" label="Procurement group" />
               <select v-model="form.procurementgroup_id" class="select select-bordered w-full">
                 <option :value="null">Select a group</option>
@@ -246,7 +250,7 @@
                 </option>
               </select>
             </label>
-            <label class="fieldset sm:col-span-2">
+            <label class="fieldset">
               <TendersFieldLegend help-key="procurementmethod_id" label="Procurement method" />
               <select
                 v-model.number="form.procurementmethod_id"
@@ -265,7 +269,7 @@
               <span v-else-if="configuredDefaultProcurementMethod" class="label text-xs text-info">This group defaults to {{ configuredDefaultProcurementMethod.name }} as configured in Procurement Groups.</span>
               <span v-if="methodCorrectionNotice" class="label text-xs text-warning">{{ methodCorrectionNotice }}</span>
             </label>
-            <div v-if="isRfqMethod" class="fieldset sm:col-span-2">
+            <div v-if="isRfqMethod" class="fieldset">
               <span class="fieldset-legend">RFQ type</span>
               <div class="grid gap-3 sm:grid-cols-2">
                 <label class="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors" :class="form.rfq_type === 'REGULAR' ? 'border-primary bg-primary/5' : 'border-base-200 hover:border-primary/40'">
@@ -321,7 +325,7 @@
                 <span class="label-text-alt text-error">{{ errors.contracttype }}</span>
               </label>
             </label>
-            <label class="fieldset sm:col-span-2">
+            <label class="fieldset">
               <TendersFieldLegend help-key="tendernumber" label="Tender number (optional)" />
               <input
                 v-model="form.tendernumber"
@@ -331,7 +335,7 @@
               />
             </label>
             <div
-              class="rounded-box border p-4 sm:col-span-2 transition-colors"
+              class="rounded-box border p-4 transition-colors"
               :class="bidSecuritySectionClass"
             >
               <p class="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-base-content/50">
@@ -565,7 +569,7 @@
               </p>
             </div>
           </header>
-          <label class="fieldset max-w-xl">
+          <label class="fieldset w-full">
             <TendersFieldLegend help-key="evaluationcriterion_id" label="Selection method" />
             <select
               v-model.number="form.bidevaluationmethod_id"
@@ -593,10 +597,6 @@
             <span v-if="errors.selection_method_justification" class="label text-xs text-error">{{ errors.selection_method_justification }}</span>
             <span v-else class="label text-xs text-base-content/60">QBS must be approved before the evaluation scheme can be locked.</span>
           </label>
-          <div class="alert border border-success/20 bg-success/5">
-            <Icon name="lucide:list-checks" class="h-5 w-5 text-success" />
-            <span class="text-sm">A draft evaluation scheme must be completed and locked before the tender can be submitted for review.</span>
-          </div>
         </div>
       </section>
 
