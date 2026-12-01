@@ -416,10 +416,7 @@ function formatMoney(value) {
 }
 
 function acceptancePolicyLabel(policy) {
-  return String(policy ?? '')
-    .toLowerCase()
-    .replaceAll('_', ' ')
-    .replace(/^./, character => character.toUpperCase())
+  return policy === 'MANDATORY' ? 'EXACT MATCH' : 'Minimum to SPEC'
 }
 
 function openSpecifications(product) {

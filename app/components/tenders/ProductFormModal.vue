@@ -159,7 +159,7 @@
           </div>
 
           <div v-if="canImport" class="rounded-field bg-base-200/40 px-3 py-2 text-xs leading-5 text-base-content/60">
-            Excel columns: Label (required), Value, and Acceptance Policy. Accepted policies are Mandatory, Equivalent Allowed, and Preferred.
+            Excel columns: Label (required), Value, and Acceptance Policy. Use EXACT MATCH or Minimum to SPEC.
             <button
               type="button"
               class="btn btn-link btn-xs h-auto min-h-0 px-1 align-baseline"
@@ -198,9 +198,8 @@
               :disabled="submitting"
             />
             <select v-model="spec.acceptance_policy" class="select w-full" :disabled="submitting">
-              <option value="MANDATORY">Mandatory — exact match</option>
-              <option value="EQUIVALENT_ALLOWED">Equivalent allowed</option>
-              <option value="PREFERRED">Preferred</option>
+              <option value="MANDATORY">EXACT MATCH</option>
+              <option value="EQUIVALENT_ALLOWED">Minimum to SPEC</option>
             </select>
             <button
               type="button"
@@ -325,7 +324,7 @@ async function uploadSpecifications(event) {
         label: s.label ?? '',
         value: s.value ?? '',
         sort_order: existing.length + i,
-        acceptance_policy: s.acceptance_policy ?? 'EQUIVALENT_ALLOWED',
+        acceptance_policy: normalizeAcceptancePolicy(s.acceptance_policy),
         basis: 'MANUAL',
       })),
     ]
@@ -356,7 +355,7 @@ function applyInitial() {
     label: s.label ?? '',
     value: s.value ?? '',
     sort_order: s.sort_order ?? 0,
-    acceptance_policy: s.acceptance_policy ?? 'EQUIVALENT_ALLOWED',
+    acceptance_policy: normalizeAcceptancePolicy(s.acceptance_policy),
     basis: s.basis ?? 'MANUAL',
   }))
   formError.value = ''
@@ -397,6 +396,10 @@ function selectUnspsc(candidate) {
 function clearUnspsc() {
   form.unspsc_id = null
   form.unspsc = null
+}
+
+function normalizeAcceptancePolicy(policy) {
+  return policy === 'MANDATORY' ? 'MANDATORY' : 'EQUIVALENT_ALLOWED'
 }
 
 function addSpecRow() {
@@ -465,7 +468,7 @@ function submit() {
       .map((s, i) => ({
         label: s.label.trim(),
         value: (s.value ?? '').trim(),
-        acceptance_policy: s.acceptance_policy ?? 'EQUIVALENT_ALLOWED',
+        acceptance_policy: normalizeAcceptancePolicy(s.acceptance_policy),
         sort_order: i,
       })),
   })

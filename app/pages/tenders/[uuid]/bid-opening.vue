@@ -167,7 +167,7 @@ const customerName = computed(() => process.value?.customer?.name || 'this tende
 const fullName = user => [user?.name, user?.lastname].filter(Boolean).join(' ') || '—'
 const formatDate = value => value ? new Date(value).toLocaleString('en-ZW') : '—'
 const formatAmount = value => value == null || value === '' ? '—' : new Intl.NumberFormat('en-ZW', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value))
-const policyLabel = value => ({ MANDATORY: 'Mandatory', EQUIVALENT_ALLOWED: 'Equivalent allowed', PREFERRED: 'Preferred' })[value] || 'Equivalent allowed'
+const policyLabel = value => value === 'MANDATORY' ? 'EXACT MATCH' : 'Minimum to SPEC'
 const responseLabel = value => ({ COMPLIANT: 'Compliant', ALTERNATIVE: 'Alternative offered', NOT_COMPLIANT: 'Not compliant' })[value] || 'Not answered'
 const stagedOpening = computed(() => ['QBS', 'QCBS'].includes(process.value?.evaluation_method?.code))
 const isConsultancySelection = stagedOpening

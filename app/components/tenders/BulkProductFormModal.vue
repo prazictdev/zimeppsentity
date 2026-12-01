@@ -89,9 +89,8 @@
                           <input v-model="specification.label" type="text" maxlength="255" class="input input-sm w-full" :aria-label="`Specification ${specificationIndex + 1} name for product ${index + 1}`" placeholder="Specification name" />
                           <input v-model="specification.value" type="text" maxlength="5000" class="input input-sm w-full" :aria-label="`Specification ${specificationIndex + 1} value for product ${index + 1}`" placeholder="Required value" />
                           <select v-model="specification.acceptance_policy" class="select select-sm w-full" :aria-label="`Acceptance policy for specification ${specificationIndex + 1}`">
-                            <option value="MANDATORY">Mandatory</option>
-                            <option value="EQUIVALENT_ALLOWED">Equivalent allowed</option>
-                            <option value="PREFERRED">Preferred</option>
+                            <option value="MANDATORY">EXACT MATCH</option>
+                            <option value="EQUIVALENT_ALLOWED">Minimum to SPEC</option>
                           </select>
                           <button type="button" class="btn btn-ghost btn-square btn-sm text-error" :aria-label="`Remove specification ${specificationIndex + 1}`" @click="removeSpecification(row, specificationIndex)">
                             <Icon name="lucide:trash-2" class="h-4 w-4" />
