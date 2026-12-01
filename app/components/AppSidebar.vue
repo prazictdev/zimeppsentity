@@ -2,16 +2,16 @@
   <div class="flex h-full flex-col">
     <!-- Sidebar header -->
     <div :class="['flex min-h-20 items-center border-b border-base-300 py-3', collapsed ? 'justify-center px-2' : 'justify-between px-4']">
-      <NuxtLink to="/dashboard" :class="['flex min-w-0 items-center', collapsed ? 'justify-center' : 'gap-3']" :title="collapsed ? 'Zimbabwe eGP' : undefined" @click="$emit('close')">
+      <NuxtLink to="/dashboard" :class="['flex min-w-0 items-center', collapsed ? 'justify-center' : 'gap-3']" :title="collapsed ? 'ZEPPS' : undefined" @click="$emit('close')">
         <img
           v-if="showLogoImage"
           :src="imgUrl"
-          alt="EGP logo"
+          alt="Zimbabwe national emblem"
           class="h-10 w-10 rounded-lg border border-base-300 bg-base-100 object-contain p-0.5"
           @error="onLogoError"
         />
         <div v-if="!collapsed" class="flex min-w-0 flex-col leading-tight">
-          <span class="truncate text-sm font-bold text-base-content">Zimbabwe eGP</span>
+          <span class="truncate text-sm font-bold text-base-content">ZEPPS</span>
           <span class="truncate text-xs font-medium text-base-content/55">Entity portal</span>
         </div>
       </NuxtLink>
@@ -164,7 +164,7 @@ const modules = computed(() => {
   return configuredModules
 })
 
-const imgUrl = ref('/img/prazlogo.jpg')
+const imgUrl = ref('/img/nationalemblem.png')
 const showLogoImage = ref(true)
 
 const onLogoError = () => {
