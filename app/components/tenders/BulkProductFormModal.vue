@@ -32,7 +32,7 @@
         </div>
 
         <div class="overflow-x-auto rounded-field border border-base-300">
-          <table class="table table-sm min-w-[760px]">
+          <table class="table table-sm min-w-[980px]">
             <thead class="bg-base-200/60">
               <tr>
                 <th class="w-12">#</th>
@@ -40,28 +40,68 @@
                 <th class="w-36">Quantity</th>
                 <th class="w-44">Unit price</th>
                 <th class="w-40 text-right">Row total</th>
+                <th class="w-48">Specifications</th>
                 <th class="w-16"><span class="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(row, index) in rows" :key="row.key">
-                <td class="text-base-content/45">{{ index + 1 }}</td>
-                <td>
-                  <input v-model="row.description" type="text" class="input input-sm w-full" maxlength="5000" :aria-label="`Description for row ${index + 1}`" placeholder="e.g. Laptop computer" />
-                </td>
-                <td>
-                  <input v-model.number="row.quantity" type="number" min="0.01" step="0.01" class="input input-sm w-full tabular-nums" :aria-label="`Quantity for row ${index + 1}`" />
-                </td>
-                <td>
-                  <input v-model.number="row.unit_price" type="number" min="0.01" step="0.01" class="input input-sm w-full tabular-nums" :aria-label="`Unit price for row ${index + 1}`" />
-                </td>
-                <td class="text-right font-medium tabular-nums">{{ formatMoney(rowTotal(row)) }}</td>
-                <td class="text-right">
-                  <button type="button" class="btn btn-ghost btn-square btn-sm text-error" :disabled="rows.length === 1" :aria-label="`Remove row ${index + 1}`" @click="removeRow(index)">
-                    <Icon name="lucide:trash-2" class="h-4 w-4" />
-                  </button>
-                </td>
-              </tr>
+              <template v-for="(row, index) in rows" :key="row.key">
+                <tr>
+                  <td class="text-base-content/45">{{ index + 1 }}</td>
+                  <td>
+                    <input v-model="row.description" type="text" class="input input-sm w-full" maxlength="5000" :aria-label="`Description for row ${index + 1}`" placeholder="e.g. Laptop computer" />
+                  </td>
+                  <td>
+                    <input v-model.number="row.quantity" type="number" min="0.01" step="0.01" class="input input-sm w-full tabular-nums" :aria-label="`Quantity for row ${index + 1}`" />
+                  </td>
+                  <td>
+                    <input v-model.number="row.unit_price" type="number" min="0.01" step="0.01" class="input input-sm w-full tabular-nums" :aria-label="`Unit price for row ${index + 1}`" />
+                  </td>
+                  <td class="text-right font-medium tabular-nums">{{ formatMoney(rowTotal(row)) }}</td>
+                  <td>
+                    <button type="button" class="btn btn-outline btn-xs" @click="toggleSpecifications(row)">
+                      <Icon name="lucide:list-checks" class="h-3.5 w-3.5" />
+                      {{ row.specifications.length ? `${row.specifications.length} added` : 'Add specifications' }}
+                    </button>
+                  </td>
+                  <td class="text-right">
+                    <button type="button" class="btn btn-ghost btn-square btn-sm text-error" :disabled="rows.length === 1" :aria-label="`Remove row ${index + 1}`" @click="removeRow(index)">
+                      <Icon name="lucide:trash-2" class="h-4 w-4" />
+                    </button>
+                  </td>
+                </tr>
+                <tr v-if="row.specificationsOpen" class="bg-base-200/30">
+                  <td colspan="7" class="p-4">
+                    <div class="rounded-field border border-base-300 bg-base-100 p-4">
+                      <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <p class="font-semibold">Specifications for product {{ index + 1 }}</p>
+                          <p class="mt-1 text-xs text-base-content/55">Add multiple technical requirements suppliers must address.</p>
+                        </div>
+                        <button type="button" class="btn btn-outline btn-xs" :disabled="row.specifications.length >= 100" @click="addSpecification(row)">
+                          <Icon name="lucide:plus" class="h-3.5 w-3.5" />
+                          Add specification
+                        </button>
+                      </div>
+
+                      <div class="mt-3 space-y-2">
+                        <div v-for="(specification, specificationIndex) in row.specifications" :key="specification.key" class="grid gap-2 rounded-field border border-base-200 p-3 md:grid-cols-[minmax(12rem,1fr)_minmax(14rem,1.4fr)_12rem_auto] md:items-center">
+                          <input v-model="specification.label" type="text" maxlength="255" class="input input-sm w-full" :aria-label="`Specification ${specificationIndex + 1} name for product ${index + 1}`" placeholder="Specification name" />
+                          <input v-model="specification.value" type="text" maxlength="5000" class="input input-sm w-full" :aria-label="`Specification ${specificationIndex + 1} value for product ${index + 1}`" placeholder="Required value" />
+                          <select v-model="specification.acceptance_policy" class="select select-sm w-full" :aria-label="`Acceptance policy for specification ${specificationIndex + 1}`">
+                            <option value="MANDATORY">Mandatory</option>
+                            <option value="EQUIVALENT_ALLOWED">Equivalent allowed</option>
+                            <option value="PREFERRED">Preferred</option>
+                          </select>
+                          <button type="button" class="btn btn-ghost btn-square btn-sm text-error" :aria-label="`Remove specification ${specificationIndex + 1}`" @click="removeSpecification(row, specificationIndex)">
+                            <Icon name="lucide:trash-2" class="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              </template>
             </tbody>
             <tfoot class="bg-base-200/40">
               <tr>
@@ -69,6 +109,7 @@
                 <th class="tabular-nums">{{ totalQuantity }}</th>
                 <th class="text-right">Batch total</th>
                 <th class="text-right tabular-nums">{{ formatMoney(batchTotal) }}</th>
+                <th />
                 <th />
               </tr>
             </tfoot>
@@ -99,8 +140,22 @@ const dialog = ref(null)
 const submitting = ref(false)
 const errorMessage = ref('')
 let nextKey = 1
+let nextSpecificationKey = 1
 
-const blankRow = () => ({ key: nextKey++, description: '', quantity: 1, unit_price: 0 })
+const blankSpecification = () => ({
+  key: nextSpecificationKey++,
+  label: '',
+  value: '',
+  acceptance_policy: 'EQUIVALENT_ALLOWED',
+})
+const blankRow = () => ({
+  key: nextKey++,
+  description: '',
+  quantity: 1,
+  unit_price: 0,
+  specifications: [],
+  specificationsOpen: false,
+})
 const rows = ref([blankRow(), blankRow(), blankRow()])
 const rowTotal = row => Number(row.quantity || 0) * Number(row.unit_price || 0)
 const populatedRows = computed(() => rows.value.filter(row => row.description.trim() || Number(row.unit_price) > 0))
@@ -117,6 +172,25 @@ function addRow() {
 
 function removeRow(index) {
   if (rows.value.length > 1) rows.value.splice(index, 1)
+}
+
+function toggleSpecifications(row) {
+  if (!row.specifications.length) row.specifications.push(blankSpecification())
+  row.specificationsOpen = !row.specificationsOpen
+}
+
+function addSpecification(row) {
+  if (row.specifications.length < 100) row.specifications.push(blankSpecification())
+  row.specificationsOpen = true
+}
+
+function removeSpecification(row, index) {
+  row.specifications.splice(index, 1)
+  if (!row.specifications.length) row.specificationsOpen = false
+}
+
+function enteredSpecifications(row) {
+  return row.specifications.filter(specification => specification.label.trim() || specification.value.trim())
 }
 
 function open() {
@@ -140,6 +214,10 @@ function submit() {
     errorMessage.value = 'Every populated row requires a description, quantity greater than zero, and unit price greater than zero.'
     return
   }
+  if (populatedRows.value.some(row => enteredSpecifications(row).some(specification => !specification.label.trim()))) {
+    errorMessage.value = 'Every entered specification requires a specification name.'
+    return
+  }
   if (props.remainingQuantity !== null && totalQuantity.value > props.remainingQuantity) {
     errorMessage.value = `The batch quantity cannot exceed the available quantity of ${props.remainingQuantity}.`
     return
@@ -154,6 +232,12 @@ function submit() {
     quantity: Number(row.quantity),
     unit_price: Number(row.unit_price),
     sort_order: index,
+    specifications: enteredSpecifications(row).map((specification, specificationIndex) => ({
+      label: specification.label.trim(),
+      value: specification.value.trim(),
+      acceptance_policy: specification.acceptance_policy,
+      sort_order: specificationIndex,
+    })),
   })))
 }
 
