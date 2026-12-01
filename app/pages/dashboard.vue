@@ -54,10 +54,10 @@
           <div class="min-w-0 flex-1">
             <p class="font-semibold">{{ planFound ? `${currentYear} Annual Procurement Plan is not yet approved` : `No Annual Procurement Plan found for ${currentYear}` }}</p>
             <p class="mt-1 text-sm text-base-content/65">
-              {{ planFound ? `Current status: ${humanize(plan?.status)}. Before creating a tender, first apply for a Provisional Procurement exemption for the relevant APP line item and wait for PRAZ approval.` : 'Before creating a tender, first create the intended APP line item, apply for a Provisional Procurement exemption, and wait for PRAZ approval.' }}
+              {{ planFound ? `Current status: ${humanize(plan?.status)}. If you want to create a tender before the APP is approved, first create a Provisional Procurement exemption. After PRAZ approves it, create the tender from the approved exemption.` : 'If you want to create a tender before the APP is approved, first create a Provisional Procurement exemption. After PRAZ approves it, create the tender from the approved exemption.' }}
             </p>
           </div>
-          <NuxtLink to="/annualprocurementplans" class="btn btn-outline btn-sm">View plans</NuxtLink>
+          <NuxtLink to="/exemptions" class="btn btn-outline btn-sm">Apply for exemption</NuxtLink>
         </div>
       </section>
 
