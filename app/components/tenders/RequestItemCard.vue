@@ -175,7 +175,13 @@
                       </div>
                     </div>
                   </template>
-                  <span v-else class="text-xs text-base-content/40">Not classified</span>
+                  <div v-else class="space-y-2">
+                    <p class="text-xs text-base-content/40">UNSPSC code not set</p>
+                    <button type="button" class="btn btn-outline btn-xs" @click="openUnspscDialog(product)">
+                      <Icon name="lucide:tag" class="h-3.5 w-3.5" />
+                      Set code
+                    </button>
+                  </div>
                 </td>
                 <td class="text-right font-semibold tabular-nums">{{ product.quantity }}</td>
                 <td>
@@ -261,6 +267,71 @@
       <form method="dialog" class="modal-backdrop"><button type="button" @click="closeSpecifications">Close</button></form>
     </dialog>
 
+    <dialog ref="unspscDialog" class="modal" @cancel.prevent="closeUnspscDialog">
+      <div class="modal-box max-w-2xl p-0">
+        <header class="flex items-start gap-4 border-b border-base-200 px-6 py-5">
+          <div class="grid h-10 w-10 shrink-0 place-items-center rounded-box bg-base-200 text-base-content/60">
+            <Icon name="lucide:tags" class="h-5 w-5" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <h3 class="text-lg font-semibold">Set UNSPSC code</h3>
+            <p class="mt-1 text-sm text-base-content/55">{{ unspscProduct?.description }}</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-square btn-sm" aria-label="Close UNSPSC search" :disabled="unspscSaving" @click="closeUnspscDialog">
+            <Icon name="lucide:x" class="h-4 w-4" />
+          </button>
+        </header>
+
+        <div class="max-h-[65vh] space-y-4 overflow-y-auto p-6">
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <label class="input flex min-w-0 flex-1 items-center gap-2">
+              <Icon name="lucide:search" class="h-4 w-4 text-base-content/40" />
+              <input v-model.trim="unspscQuery" class="grow" minlength="2" maxlength="255" placeholder="Search by code or description" :disabled="unspscSearching || unspscSaving" @keydown.enter.prevent="searchUnspsc(1)">
+            </label>
+            <button type="button" class="btn btn-outline" :disabled="unspscSearching || unspscSaving || unspscQuery.length < 2" @click="searchUnspsc(1)">
+              <span v-if="unspscSearching" class="loading loading-spinner loading-xs" />
+              {{ unspscSearching ? 'Searching…' : 'Search codes' }}
+            </button>
+          </div>
+
+          <div v-if="unspscError" role="alert" class="alert alert-error alert-soft text-sm">
+            <Icon name="lucide:circle-alert" class="h-5 w-5" />
+            <span>{{ unspscError }}</span>
+          </div>
+
+          <div v-if="unspscResults" class="space-y-2">
+            <button
+              v-for="candidate in unspscResults.data"
+              :key="candidate.id"
+              type="button"
+              class="block w-full rounded-field border p-3 text-left text-sm"
+              :class="Number(selectedUnspsc?.id) === Number(candidate.id) ? 'border-primary bg-primary/5' : 'border-base-300 hover:bg-base-200/50'"
+              :disabled="unspscSaving"
+              @click="selectedUnspsc = candidate"
+            >
+              <strong class="font-mono">{{ candidate.code }}</strong>
+              <span class="ml-2">{{ candidate.name }}</span>
+            </button>
+            <p v-if="!unspscResults.data.length" class="text-sm text-base-content/50">No matching commodity codes found.</p>
+            <div v-if="unspscResults.last_page > 1" class="flex items-center justify-between text-xs">
+              <button type="button" class="btn btn-ghost btn-xs" :disabled="unspscSearching || unspscResults.current_page <= 1" @click="searchUnspsc(unspscResults.current_page - 1)">Previous</button>
+              <span>Page {{ unspscResults.current_page }} of {{ unspscResults.last_page }}</span>
+              <button type="button" class="btn btn-ghost btn-xs" :disabled="unspscSearching || unspscResults.current_page >= unspscResults.last_page" @click="searchUnspsc(unspscResults.current_page + 1)">Next</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-action m-0 border-t border-base-200 px-6 py-4">
+          <button type="button" class="btn" :disabled="unspscSaving" @click="closeUnspscDialog">Cancel</button>
+          <button type="button" class="btn btn-primary" :disabled="unspscSaving || !selectedUnspsc" @click="saveUnspsc">
+            <span v-if="unspscSaving" class="loading loading-spinner loading-sm" />
+            Set code
+          </button>
+        </div>
+      </div>
+      <form method="dialog" class="modal-backdrop"><button type="button" :disabled="unspscSaving" @click="closeUnspscDialog">Close</button></form>
+    </dialog>
+
     <TendersProductFormModal
       ref="productModal"
       :title="productModalTitle"
@@ -299,12 +370,21 @@ const {
   createTenderItemProductsBulk,
   updateTenderItemProduct,
   updateTenderItem,
+  searchTenderProductUnspsc,
 } = useTenderHelper()
 
 const productModal = ref(null)
 const bulkProductModal = ref(null)
 const specificationDialog = ref(null)
 const selectedSpecificationProduct = ref(null)
+const unspscDialog = ref(null)
+const unspscProduct = ref(null)
+const unspscQuery = ref('')
+const unspscSearching = ref(false)
+const unspscResults = ref(null)
+const selectedUnspsc = ref(null)
+const unspscSaving = ref(false)
+const unspscError = ref('')
 const productMode = ref('create')
 const editingProduct = ref(null)
 
@@ -418,6 +498,73 @@ function openSpecifications(product) {
 function closeSpecifications() {
   specificationDialog.value?.close()
   selectedSpecificationProduct.value = null
+}
+
+async function openUnspscDialog(product) {
+  unspscProduct.value = product
+  unspscQuery.value = product.description ?? ''
+  unspscResults.value = null
+  selectedUnspsc.value = null
+  unspscError.value = ''
+  unspscSaving.value = false
+  await nextTick()
+  unspscDialog.value?.showModal()
+  if (unspscQuery.value.trim().length >= 2) await searchUnspsc(1)
+}
+
+function closeUnspscDialog() {
+  if (unspscSaving.value) return
+  unspscDialog.value?.close()
+  unspscProduct.value = null
+  unspscResults.value = null
+  selectedUnspsc.value = null
+  unspscError.value = ''
+}
+
+async function searchUnspsc(page = 1) {
+  if (unspscQuery.value.trim().length < 2 || !unspscProduct.value) return
+
+  unspscSearching.value = true
+  unspscError.value = ''
+  try {
+    const { data, status, error } = await searchTenderProductUnspsc(
+      props.tenderUuid,
+      props.item.id,
+      unspscQuery.value.trim(),
+      page,
+    )
+    if (!status.value) {
+      unspscError.value = parseError(error)
+      return
+    }
+    unspscResults.value = data.value?.data ?? null
+  } finally {
+    unspscSearching.value = false
+  }
+}
+
+async function saveUnspsc() {
+  if (!unspscProduct.value?.id || !selectedUnspsc.value?.id) return
+
+  unspscSaving.value = true
+  unspscError.value = ''
+  try {
+    const { status, error } = await updateTenderItemProduct(
+      props.tenderUuid,
+      props.item.id,
+      unspscProduct.value.id,
+      { unspsc_id: selectedUnspsc.value.id },
+    )
+    if (!status.value) {
+      unspscError.value = parseError(error)
+      return
+    }
+    unspscDialog.value?.close()
+    unspscProduct.value = null
+    emit('refresh')
+  } finally {
+    unspscSaving.value = false
+  }
 }
 
 function allocatedBudgetForPlanItem(planItemId, excludingProductId = null) {
