@@ -93,6 +93,7 @@
               </div>
             </div>
             <button
+              v-if="aiDraftingEnabled"
               class="btn btn-outline btn-primary btn-sm shrink-0"
               type="button"
               :disabled="saving || loading || autofilling || !aiRiskAcknowledged"
@@ -105,7 +106,7 @@
             </button>
           </div>
 
-          <div class="rounded-xl border border-warning/40 bg-warning/10 p-3">
+          <div v-if="aiDraftingEnabled" class="rounded-xl border border-warning/40 bg-warning/10 p-3">
             <div class="flex items-start gap-2">
               <Icon name="lucide:triangle-alert" class="mt-0.5 h-4 w-4 shrink-0 text-warning" />
               <div class="min-w-0">
@@ -431,6 +432,7 @@ const props = defineProps({
 const emit = defineEmits(['saved', 'back']);
 
 const toast = useToast();
+const aiDraftingEnabled = false;
 const {
   getTenderSbd,
   syncTenderSbd,
