@@ -268,7 +268,7 @@ useHead({ title: 'New Tender' })
 
 const BASE_STEPS = [
   { id: 'request', label: 'Request details', shortLabel: 'Request', icon: 'lucide:file-input', description: 'Capture the procurement request, tender scope and planning information.' },
-  { id: 'items', label: 'Line items', shortLabel: 'Items', icon: 'lucide:list-tree', description: 'Add the goods, works or services and connect them to the approved procurement plan.' },
+  { id: 'items', label: 'Line items', shortLabel: 'Items', icon: 'lucide:list-tree', description: 'Add the goods, works or services and connect them to an eligible procurement plan line.' },
   { id: 'eligibility', label: 'Eligibility criteria', shortLabel: 'Eligibility', icon: 'lucide:files', description: 'Define the documents and declarations every bidder must provide.' },
   { id: 'technical', label: 'Technical evaluation', shortLabel: 'Technical', icon: 'lucide:clipboard-check', description: 'Set the technical response structure, questions and evaluation rules.' },
   { id: 'finance', label: 'Financial schedule', shortLabel: 'Finance', icon: 'lucide:calculator', description: 'Review the pricing schedule that bidders will complete.' },

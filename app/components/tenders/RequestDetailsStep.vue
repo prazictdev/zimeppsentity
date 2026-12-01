@@ -1409,8 +1409,12 @@ async function loadPlanWarning() {
     const payload = data.value?.data ?? {}
     const plan = payload.plan
     const status = String(plan?.status ?? '')
-    if (!plan || !['AUTHORIZED', 'ACTIVE'].includes(status)) {
-      planWarning.value = 'No approved Annual Procurement Plan found for the current year. This tender will be treated as an unplanned procurement.'
+    if (!plan) {
+      planWarning.value = 'No Annual Procurement Plan was found for the current year. Before creating this tender, add the requirement to an APP and obtain PRAZ approval for a Provisional Procurement exemption.'
+      return
+    }
+    if (!['AUTHORIZED', 'ACTIVE'].includes(status)) {
+      planWarning.value = `The current Annual Procurement Plan is ${status.replaceAll('_', ' ').toLowerCase()}. A tender may be created only from a line item with a PRAZ-approved Provisional Procurement exemption.`
     }
   } catch {
     planWarning.value = 'Unable to verify Annual Procurement Plan status right now. If no approved plan exists, this will be an unplanned procurement.'

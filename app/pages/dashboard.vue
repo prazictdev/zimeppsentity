@@ -54,7 +54,7 @@
           <div class="min-w-0 flex-1">
             <p class="font-semibold">{{ planFound ? `${currentYear} Annual Procurement Plan is not yet approved` : `No Annual Procurement Plan found for ${currentYear}` }}</p>
             <p class="mt-1 text-sm text-base-content/65">
-              {{ planFound ? `Current status: ${humanize(plan?.status)}. Procurement class ${planClassName || 'is not assigned'} until authorization.` : 'New tenders will be treated as unplanned procurement until an approved plan is available.' }}
+              {{ planFound ? `Current status: ${humanize(plan?.status)}. Before creating a tender, first apply for a Provisional Procurement exemption for the relevant APP line item and wait for PRAZ approval.` : 'Before creating a tender, first create the intended APP line item, apply for a Provisional Procurement exemption, and wait for PRAZ approval.' }}
             </p>
           </div>
           <NuxtLink to="/annualprocurementplans" class="btn btn-outline btn-sm">View plans</NuxtLink>

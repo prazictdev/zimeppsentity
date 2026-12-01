@@ -62,8 +62,9 @@
             <fieldset class="fieldset py-0">
               <legend class="fieldset-legend">APP linkage</legend>
               <select v-model="filters.app_status" class="select select-bordered w-full bg-base-100">
-                <option value="">Planned and unplanned</option>
+                <option value="">All APP linkages</option>
                 <option value="PLANNED">Planned on APP</option>
+                <option value="PROVISIONAL">Provisional exemption</option>
                 <option value="UNPLANNED">Unplanned</option>
               </select>
             </fieldset>
@@ -131,7 +132,7 @@
                 </td>
                 <td class="hidden max-w-48 md:table-cell"><p class="truncate text-xs text-base-content/65" :title="tender.procurementmethod?.name">{{ tender.procurementmethod?.name ?? methodNameById[tender.procurementmethod_id] ?? 'Not assigned' }}</p></td>
                 <td><span class="badge badge-sm whitespace-nowrap border-0 font-medium" :class="statusBadgeClass(tender.status)">{{ formatStatus(tender.status) }}</span></td>
-                <td class="hidden xl:table-cell"><span class="inline-flex items-center gap-1.5 text-xs" :class="tender.app_status === 'PLANNED' ? 'text-success' : 'text-base-content/45'"><span class="h-1.5 w-1.5 rounded-full bg-current" />{{ formatStatus(tender.app_status || 'UNPLANNED') }}</span></td>
+                <td class="hidden xl:table-cell"><span class="inline-flex items-center gap-1.5 text-xs" :class="tender.app_status === 'PLANNED' ? 'text-success' : tender.app_status === 'PROVISIONAL' ? 'text-info' : 'text-base-content/45'"><span class="h-1.5 w-1.5 rounded-full bg-current" />{{ formatStatus(tender.app_status || 'UNPLANNED') }}</span></td>
                 <td class="hidden whitespace-nowrap text-xs text-base-content/50 lg:table-cell">{{ formatDate(tender.created_at) }}</td>
                 <td class="pr-5 text-right">
                   <div class="flex justify-end gap-1">

@@ -11,7 +11,7 @@
     >
       <Icon name="lucide:link" class="h-5 w-5 shrink-0" />
       <span>
-        Attach an approved APP line item first, then choose which external request items should be allocated to that line.
+        Attach an eligible APP line item first, then choose which external request items should be allocated to that line.
       </span>
     </div>
 
@@ -302,7 +302,8 @@ const allocationSaving = ref(false)
 const allocationError = ref('')
 
 const hasValidApp = computed(() =>
-  Boolean(tender.value?.annualprocurementplan_id) && tender.value?.app_status === 'PLANNED',
+  Boolean(tender.value?.annualprocurementplan_id)
+    && ['PLANNED', 'PROVISIONAL'].includes(tender.value?.app_status),
 )
 
 const isPlannedExternalRequest = computed(() =>

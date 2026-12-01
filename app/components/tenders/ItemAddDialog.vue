@@ -61,9 +61,9 @@
       </template>
 
       <template v-else>
-        <p class="mt-2 text-sm text-base-content/60">No approved Annual Procurement Plan is linked. Enter the line item manually.</p>
-        <div class="modal-action justify-start">
-          <button type="button" class="btn btn-primary" @click="emit('manual')">Enter manually</button>
+        <div role="alert" class="alert alert-warning mt-3">
+          <Icon name="lucide:shield-alert" class="h-5 w-5 shrink-0" />
+          <span>No eligible APP is linked. Obtain PRAZ approval for a Provisional Procurement exemption before creating a tender from a draft or pending plan.</span>
         </div>
       </template>
 
