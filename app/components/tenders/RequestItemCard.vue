@@ -131,6 +131,16 @@
             <Icon name="lucide:plus" class="h-4 w-4" />
             Add product / service
           </button>
+          <button
+            v-if="!isConsolidatedAppLine"
+            type="button"
+            class="btn btn-outline btn-sm"
+            :disabled="!isAppLine && remainingQty <= 0"
+            @click="openBulkProducts"
+          >
+            <Icon name="lucide:list-plus" class="h-4 w-4" />
+            Bulk add
+          </button>
         </div>
 
         <div v-if="!products.length" class="mt-4 flex min-h-28 flex-col items-center justify-center rounded-field border border-dashed border-base-300 bg-base-200/15 p-6 text-center">
@@ -272,6 +282,12 @@
       :initial="productInitial"
       @submit="onProductSubmit"
     />
+    <TendersBulkProductFormModal
+      ref="bulkProductModal"
+      :remaining-quantity="isAppLine ? null : remainingQty"
+      :max-budget="availableProductBudget"
+      @submit="onBulkProductSubmit"
+    />
   </article>
 </template>
 
@@ -287,11 +303,13 @@ const emit = defineEmits(['edit-item', 'delete-item', 'delete-product', 'allocat
 
 const {
   createTenderItemProduct,
+  createTenderItemProductsBulk,
   updateTenderItemProduct,
   updateTenderItem,
 } = useTenderHelper()
 
 const productModal = ref(null)
+const bulkProductModal = ref(null)
 const specificationDialog = ref(null)
 const selectedSpecificationProduct = ref(null)
 const productMode = ref('create')
@@ -329,6 +347,12 @@ const parentRemainingBudget = computed(() => {
     : Number(props.item?.annualprocurementplanitem?.remaining_balance ?? 0)
 
   return Math.max(0, publishedRemaining - Number(props.item?.total ?? 0))
+})
+const availableProductBudget = computed(() => {
+  const publishedRemaining = Number(props.item?.annualprocurementplanitem?.remaining_balance ?? 0)
+  return isAppLine.value
+    ? Math.max(0, publishedRemaining - allocatedBudgetForPlanItem(props.item?.annualprocurementplanitem_id))
+    : Math.max(0, Number(props.item?.total ?? 0) - allocatedProductTotal())
 })
 const filteredSupplierCategories = computed(() => {
   const term = categorySearch.value.trim().toLowerCase()
@@ -445,6 +469,32 @@ async function openAddProduct() {
 
   await nextTick()
   productModal.value?.open?.()
+}
+
+function openBulkProducts() {
+  bulkProductModal.value?.open?.()
+}
+
+async function onBulkProductSubmit(productsToCreate) {
+  bulkProductModal.value?.setSubmitting?.(true)
+  bulkProductModal.value?.setError?.('')
+
+  try {
+    const { status, error } = await createTenderItemProductsBulk(
+      props.tenderUuid,
+      props.item.id,
+      productsToCreate,
+    )
+    if (!status.value) {
+      bulkProductModal.value?.setError?.(parseError(error))
+      return
+    }
+    bulkProductModal.value?.setSubmitting?.(false)
+    bulkProductModal.value?.close?.()
+    emit('refresh')
+  } finally {
+    bulkProductModal.value?.setSubmitting?.(false)
+  }
 }
 
 async function openEditProduct(product) {

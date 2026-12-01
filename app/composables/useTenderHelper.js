@@ -262,6 +262,18 @@ export const useTenderHelper = () => {
     }
   }
 
+  const createTenderItemProductsBulk = async (uuid, itemId, products) => {
+    try {
+      const data = await client(`/api/v1/me/tenders/${uuid}/items/${itemId}/products/bulk`, {
+        method: 'POST',
+        body: { products },
+      })
+      return { data: ref(data), status: ref(true), error: ref(null) }
+    } catch (err) {
+      return { data: ref(null), status: ref(false), error: ref(err) }
+    }
+  }
+
   const updateTenderItemProduct = async (uuid, itemId, productId, payload) => {
     try {
       const data = await client(`/api/v1/me/tenders/${uuid}/items/${itemId}/products/${productId}`, {
@@ -1382,6 +1394,7 @@ export const useTenderHelper = () => {
     getExternalRequestItems,
     syncExternalRequestItems,
     createTenderItemProduct,
+    createTenderItemProductsBulk,
     updateTenderItemProduct,
     deleteTenderItemProduct,
     searchTenderProductUnspsc,
