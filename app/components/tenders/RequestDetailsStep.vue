@@ -32,9 +32,12 @@
       <span class="text-sm leading-relaxed">{{ planWarning }}</span>
     </div>
 
-    <div v-if="errors.form" class="alert alert-error border border-error/30 bg-error/10">
+    <div v-if="errors.form" role="alert" class="alert alert-error alert-soft">
       <Icon name="lucide:alert-triangle" class="h-5 w-5 shrink-0" />
-      <span class="text-sm leading-relaxed">{{ errors.form }}</span>
+      <div>
+        <p class="font-semibold">Could not save tender</p>
+        <p class="mt-0.5 text-sm leading-relaxed">{{ errors.form }}</p>
+      </div>
     </div>
 
     <form class="space-y-6" @submit.prevent="handleSubmit">
