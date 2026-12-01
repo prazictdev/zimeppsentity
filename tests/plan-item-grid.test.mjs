@@ -213,3 +213,15 @@ test('downloads the Excel template for the current plan so entity lookups stay s
   assert.match(source, /annual-procurement-plans\/\$\{props\.planUuid\}\/items\/template/);
   assert.doesNotMatch(source, /client\('\/api\/v1\/annual-procurement-plans\/items\/template'/);
 });
+
+test('does not render exemption-dependent dialogs before the application loads', () => {
+  const source = fs.readFileSync(new URL('../app/pages/exemptions/[uuid]/index.vue', import.meta.url), 'utf8');
+  const storeSource = fs.readFileSync(new URL('../app/stores/exemptions.js', import.meta.url), 'utf8');
+  const { descriptor } = parse(source);
+  const script = compileScript(descriptor, { id: 'exemption-detail' });
+  const template = compileTemplate({ source: descriptor.template.content, id: 'exemption-detail', filename: 'index.vue', compilerOptions: { bindingMetadata: script.bindings } });
+
+  assert.deepEqual(template.errors, []);
+  assert.match(source, /<dialog v-if="exemption" ref="addItemsDialog"/);
+  assert.match(storeSource, /loading\.value = true;\s+current\.value = null;/);
+});

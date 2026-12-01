@@ -27,6 +27,7 @@ export const useExemptionStore = defineStore('exemptions', () => {
 
   const fetchOne = async (uuid) => {
     loading.value = true;
+    current.value = null;
     const { data, error } = await api.show(uuid);
     current.value = error ? null : payloadData(data);
     if (error) fail(error, 'Could not load the exemption application.');
