@@ -274,6 +274,26 @@ export const useTenderHelper = () => {
     }
   }
 
+  const importTenderItemProducts = async (uuid, itemId, file) => {
+    const body = new FormData()
+    body.append('file', file)
+
+    try {
+      const data = await client(`/api/v1/me/tenders/${uuid}/items/${itemId}/products/import`, {
+        method: 'POST',
+        body,
+      })
+      return { data: ref(data), status: ref(true), error: ref(null) }
+    } catch (err) {
+      return { data: ref(null), status: ref(false), error: ref(err) }
+    }
+  }
+
+  const downloadTenderItemProductTemplate = async (uuid, itemId) => client(
+    `/api/v1/me/tenders/${uuid}/items/${itemId}/products/template`,
+    { method: 'GET', responseType: 'blob' },
+  )
+
   const updateTenderItemProduct = async (uuid, itemId, productId, payload) => {
     try {
       const data = await client(`/api/v1/me/tenders/${uuid}/items/${itemId}/products/${productId}`, {
@@ -1395,6 +1415,8 @@ export const useTenderHelper = () => {
     syncExternalRequestItems,
     createTenderItemProduct,
     createTenderItemProductsBulk,
+    importTenderItemProducts,
+    downloadTenderItemProductTemplate,
     updateTenderItemProduct,
     deleteTenderItemProduct,
     searchTenderProductUnspsc,

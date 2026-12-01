@@ -9,7 +9,7 @@
           <h3 class="text-lg font-semibold">Add products / services</h3>
           <p class="mt-1 text-sm text-base-content/55">Enter one or more items and save them together. The entire batch is rejected if any row is invalid.</p>
         </div>
-        <button type="button" class="btn btn-ghost btn-square btn-sm" aria-label="Close" :disabled="submitting" @click="close">
+        <button type="button" class="btn btn-ghost btn-square btn-sm" aria-label="Close" :disabled="submitting || importing" @click="close">
           <Icon name="lucide:x" class="h-4 w-4" />
         </button>
       </header>
@@ -20,10 +20,40 @@
             <span v-if="remainingQuantity !== null">Available quantity: <strong class="text-base-content">{{ remainingQuantity }}</strong></span>
             <span v-else-if="maxBudget !== null">Available budget: <strong class="text-base-content">{{ formatMoney(maxBudget) }}</strong></span>
           </div>
-          <button type="button" class="btn btn-outline btn-sm" :disabled="rows.length >= 100" @click="addRow">
+          <button type="button" class="btn btn-outline btn-sm" :disabled="rows.length >= 100 || importing" @click="addRow">
             <Icon name="lucide:plus" class="h-4 w-4" />
             Add row
           </button>
+        </div>
+
+        <section class="mb-4 rounded-field border border-base-300 bg-base-200/20 p-4">
+          <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+            <div class="max-w-xl">
+              <h4 class="text-sm font-semibold">Import from Excel</h4>
+              <p class="mt-1 text-xs text-base-content/55">Use one Product Key to group a product or service with all of its specification rows.</p>
+            </div>
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <button type="button" class="btn btn-outline btn-sm" :disabled="downloadingTemplate || importing || !canImport" @click="downloadTemplate">
+                <span v-if="downloadingTemplate" class="loading loading-spinner loading-xs" />
+                <Icon v-else name="lucide:download" class="h-4 w-4" />
+                Download Excel template
+              </button>
+              <input
+                ref="spreadsheetFileInput"
+                type="file"
+                class="file-input file-input-sm w-full max-w-sm"
+                accept=".xlsx,.xls,.csv"
+                aria-label="Upload completed products and services template"
+                :disabled="importing || downloadingTemplate || !canImport"
+                @change="uploadTemplate"
+              />
+            </div>
+          </div>
+        </section>
+
+        <div v-if="importMessage" role="alert" class="alert alert-success alert-soft mb-4 text-sm">
+          <Icon name="lucide:circle-check" class="h-5 w-5" />
+          <span>{{ importMessage }}</span>
         </div>
 
         <div v-if="errorMessage" role="alert" class="alert alert-error mb-4 text-sm">
@@ -117,19 +147,21 @@
       </div>
 
       <footer class="modal-action m-0 border-t border-base-200 px-6 py-4">
-        <button type="button" class="btn" :disabled="submitting" @click="close">Cancel</button>
-        <button type="button" class="btn btn-primary" :disabled="submitting" @click="submit">
+        <button type="button" class="btn" :disabled="submitting || importing" @click="close">Cancel</button>
+        <button type="button" class="btn btn-primary" :disabled="submitting || importing" @click="submit">
           <span v-if="submitting" class="loading loading-spinner loading-sm" />
           {{ populatedRows.length ? `Add ${populatedRows.length} ${populatedRows.length === 1 ? 'item' : 'items'}` : 'Add items' }}
         </button>
       </footer>
     </div>
-    <form method="dialog" class="modal-backdrop"><button type="button" :disabled="submitting" @click="close">Close</button></form>
+    <form method="dialog" class="modal-backdrop"><button type="button" :disabled="submitting || importing" @click="close">Close</button></form>
   </dialog>
 </template>
 
 <script setup>
 const props = defineProps({
+  tenderUuid: { type: String, required: true },
+  itemId: { type: Number, required: true },
   remainingQuantity: { type: Number, default: null },
   maxBudget: { type: Number, default: null },
 })
@@ -137,7 +169,11 @@ const props = defineProps({
 const emit = defineEmits(['submit'])
 const dialog = ref(null)
 const submitting = ref(false)
+const importing = ref(false)
+const downloadingTemplate = ref(false)
 const errorMessage = ref('')
+const importMessage = ref('')
+const spreadsheetFileInput = ref(null)
 let nextKey = 1
 let nextSpecificationKey = 1
 
@@ -160,6 +196,12 @@ const rowTotal = row => Number(row.quantity || 0) * Number(row.unit_price || 0)
 const populatedRows = computed(() => rows.value.filter(row => row.description.trim() || Number(row.unit_price) > 0))
 const totalQuantity = computed(() => populatedRows.value.reduce((sum, row) => sum + Number(row.quantity || 0), 0))
 const batchTotal = computed(() => populatedRows.value.reduce((sum, row) => sum + rowTotal(row), 0))
+const canImport = computed(() => Boolean(props.tenderUuid && props.itemId != null))
+
+const {
+  downloadTenderItemProductTemplate,
+  importTenderItemProducts,
+} = useTenderHelper()
 
 function formatMoney(value) {
   return Number(value || 0).toLocaleString('en-ZW', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -192,15 +234,83 @@ function enteredSpecifications(row) {
   return row.specifications.filter(specification => specification.label.trim() || specification.value.trim())
 }
 
+async function downloadTemplate() {
+  if (downloadingTemplate.value || importing.value || !canImport.value) return
+
+  downloadingTemplate.value = true
+  errorMessage.value = ''
+  try {
+    const blob = await downloadTenderItemProductTemplate(props.tenderUuid, props.itemId)
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'tender-products-services-template.xlsx'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  } catch (error) {
+    errorMessage.value = error?.data?.message ?? 'Could not download the Excel template.'
+  } finally {
+    downloadingTemplate.value = false
+  }
+}
+
+async function uploadTemplate(event) {
+  const file = event.target.files?.[0]
+  if (!file || importing.value || !canImport.value) return
+
+  importing.value = true
+  errorMessage.value = ''
+  importMessage.value = ''
+  try {
+    const { data, status, error } = await importTenderItemProducts(props.tenderUuid, props.itemId, file)
+    if (!status.value) {
+      const validationErrors = error.value?.data?.errors?.file
+      errorMessage.value = Array.isArray(validationErrors)
+        ? validationErrors.join(' ')
+        : error.value?.data?.message ?? 'Could not import the Excel file. Check the template and try again.'
+      return
+    }
+
+    const imported = data.value?.data?.products ?? []
+    if (!imported.length) {
+      errorMessage.value = 'No products or services were found in the Excel file.'
+      return
+    }
+
+    rows.value = imported.map(product => ({
+      ...blankRow(),
+      description: product.description ?? '',
+      quantity: Number(product.quantity ?? 1),
+      unit_price: Number(product.unit_price ?? 0),
+      specifications: (product.specifications ?? []).map(specification => ({
+        ...blankSpecification(),
+        label: specification.label ?? '',
+        value: specification.value ?? '',
+        acceptance_policy: specification.acceptance_policy ?? 'EQUIVALENT_ALLOWED',
+      })),
+      specificationsOpen: false,
+    }))
+
+    const specificationCount = imported.reduce((sum, product) => sum + (product.specifications?.length ?? 0), 0)
+    importMessage.value = `Loaded ${imported.length} ${imported.length === 1 ? 'product or service' : 'products or services'} and ${specificationCount} ${specificationCount === 1 ? 'specification' : 'specifications'}. Review them before adding.`
+  } finally {
+    importing.value = false
+    event.target.value = ''
+  }
+}
+
 function open() {
   rows.value = [blankRow(), blankRow(), blankRow()]
   errorMessage.value = ''
+  importMessage.value = ''
   submitting.value = false
   dialog.value?.showModal()
 }
 
 function close() {
-  if (!submitting.value) dialog.value?.close()
+  if (!submitting.value && !importing.value) dialog.value?.close()
 }
 
 function submit() {

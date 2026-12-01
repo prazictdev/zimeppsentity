@@ -275,6 +275,8 @@
     />
     <TendersBulkProductFormModal
       ref="bulkProductModal"
+      :tender-uuid="tenderUuid"
+      :item-id="item.id"
       :remaining-quantity="isAppLine ? null : remainingQty"
       :max-budget="availableProductBudget"
       @submit="onBulkProductSubmit"
