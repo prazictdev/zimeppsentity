@@ -6,8 +6,8 @@
           <Icon name="lucide:list-plus" class="h-5 w-5" />
         </div>
         <div class="min-w-0 flex-1">
-          <h3 class="text-lg font-semibold">Bulk add products / services</h3>
-          <p class="mt-1 text-sm text-base-content/55">Enter several items and save them together. The entire batch is rejected if any row is invalid.</p>
+          <h3 class="text-lg font-semibold">Add products / services</h3>
+          <p class="mt-1 text-sm text-base-content/55">Enter one or more items and save them together. The entire batch is rejected if any row is invalid.</p>
         </div>
         <button type="button" class="btn btn-ghost btn-square btn-sm" aria-label="Close" :disabled="submitting" @click="close">
           <Icon name="lucide:x" class="h-4 w-4" />

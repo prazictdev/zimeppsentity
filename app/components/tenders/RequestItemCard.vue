@@ -123,20 +123,10 @@
               type="button"
               class="btn btn-outline btn-sm"
               :disabled="!isAppLine && remainingQty <= 0"
-              @click="openAddProduct"
-            >
-              <Icon name="lucide:plus" class="h-4 w-4" />
-              Add product / service
-            </button>
-            <button
-              v-if="!isConsolidatedAppLine"
-              type="button"
-              class="btn btn-outline btn-sm"
-              :disabled="!isAppLine && remainingQty <= 0"
               @click="openBulkProducts"
             >
               <Icon name="lucide:list-plus" class="h-4 w-4" />
-              Bulk products / services
+              Add products / services
             </button>
           </div>
         </div>
