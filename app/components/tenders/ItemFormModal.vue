@@ -10,13 +10,13 @@
         <span>{{ formError }}</span>
       </div>
 
-      <p v-if="budgetOnly" class="mt-2 text-xs text-info">
+      <p v-if="budgetOnly && !titleOnly" class="mt-2 text-xs text-info">
         Enter how much of the remaining APP budget this tender should consume.
       </p>
 
       <form class="mt-4 space-y-3" @submit.prevent="submit">
         <label class="form-control w-full">
-          <span class="label-text text-xs font-medium">Description</span>
+          <span class="label-text text-xs font-medium">{{ titleOnly ? 'Tender lot title' : 'Description' }}</span>
           <textarea
             v-model="form.description"
             class="textarea textarea-bordered w-full"
@@ -25,9 +25,12 @@
             :class="descriptionReadonly ? 'bg-base-200/50' : ''"
             :disabled="submitting"
           />
+          <span v-if="titleOnly" class="mt-1 text-xs text-base-content/50">
+            Use a clear, descriptive title for bidders. The approved APP line and reference remain unchanged.
+          </span>
         </label>
 
-        <label v-if="!budgetOnly" class="form-control w-full">
+        <label v-if="!budgetOnly && !titleOnly" class="form-control w-full">
           <span class="label-text text-xs font-medium">Quantity</span>
           <input
             v-model.number="form.quantity"
@@ -41,7 +44,7 @@
           />
         </label>
 
-        <label v-if="budgetOnly" class="form-control w-full">
+        <label v-if="budgetOnly && !titleOnly" class="form-control w-full">
           <span class="label-text text-xs font-medium">Amount to consume</span>
           <input
             v-model.number="form.total"
@@ -57,7 +60,7 @@
           </span>
         </label>
 
-        <label v-else class="form-control w-full">
+        <label v-else-if="!titleOnly" class="form-control w-full">
           <span class="label-text text-xs font-medium">Item total</span>
           <input
             v-model.number="form.total"
@@ -72,12 +75,12 @@
           </span>
         </label>
 
-        <p v-if="!budgetOnly && maxQuantity != null" class="text-xs text-base-content/50">
+        <p v-if="!budgetOnly && !titleOnly && maxQuantity != null" class="text-xs text-base-content/50">
           Maximum quantity from APP line: {{ maxQuantity }}
         </p>
 
         <section
-          v-if="!budgetOnly"
+          v-if="!budgetOnly && !titleOnly"
           class="rounded-box border p-4"
           :class="form.supplier_category_ids.length ? 'border-base-300' : 'border-error/50 bg-error/5'"
         >
@@ -143,6 +146,7 @@ const props = defineProps({
   submitLabel: { type: String, default: 'Save' },
   appRef: { type: String, default: '' },
   budgetOnly: { type: Boolean, default: false },
+  titleOnly: { type: Boolean, default: false },
   descriptionReadonly: { type: Boolean, default: false },
   quantityReadonly: { type: Boolean, default: false },
   maxQuantity: { type: Number, default: null },
@@ -224,6 +228,14 @@ function setError(msg) {
 
 async function submit() {
   formError.value = ''
+  if (!form.description.trim()) {
+    formError.value = 'Tender lot title is required.'
+    return
+  }
+  if (props.titleOnly) {
+    emit('submit', { description: form.description.trim() })
+    return
+  }
   if (props.budgetOnly && Number(form.total) <= 0) {
     formError.value = 'Amount to consume must be greater than zero.'
     return

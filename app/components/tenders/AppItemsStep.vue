@@ -139,6 +139,7 @@
       :submit-label="formModalSubmitLabel"
       :app-ref="formAppRef"
       :budget-only="formBudgetOnly"
+      :title-only="formTitleOnly"
       :description-readonly="formDescriptionReadonly"
       :quantity-readonly="formQuantityReadonly"
       :max-quantity="formMaxQuantity"
@@ -280,6 +281,7 @@ const formModalTitle = ref('Lot')
 const formModalSubmitLabel = ref('Save')
 const formAppRef = ref('')
 const formBudgetOnly = ref(false)
+const formTitleOnly = ref(false)
 const formDescriptionReadonly = ref(false)
 const formQuantityReadonly = ref(false)
 const formMaxQuantity = ref(null)
@@ -340,6 +342,7 @@ function buildInitialFromAppLine(planItem) {
 function configureFormForApp(planItem) {
   formAppRef.value = planItem?.reference_no ?? ''
   formBudgetOnly.value = true
+  formTitleOnly.value = false
   formDescriptionReadonly.value = true
   formQuantityReadonly.value = true
   formMaxQuantity.value = null
@@ -352,6 +355,7 @@ function configureFormForApp(planItem) {
 function configureFormForManual(initial = {}) {
   formAppRef.value = ''
   formBudgetOnly.value = false
+  formTitleOnly.value = false
   formDescriptionReadonly.value = false
   formQuantityReadonly.value = false
   formMaxQuantity.value = null
@@ -483,6 +487,8 @@ function configureFormForEdit(row) {
   const planItem = row.annualprocurementplanitem
   if (row.annualprocurementplanitem_id && planItem) {
     configureFormForApp(planItem)
+    formTitleOnly.value = true
+    formDescriptionReadonly.value = false
     formInitial.value = {
       description: row.description,
       quantity: Number(row.quantity),
@@ -494,7 +500,8 @@ function configureFormForEdit(row) {
   if (row.annualprocurementplan_consolidation_id && row.annualprocurementplanconsolidation) {
     formAppRef.value = row.annualprocurementplanconsolidation.reference_no ?? ''
     formBudgetOnly.value = true
-    formDescriptionReadonly.value = true
+    formTitleOnly.value = true
+    formDescriptionReadonly.value = false
     formQuantityReadonly.value = true
     formMaxQuantity.value = null
     formMaxBudget.value = Number(row.annualprocurementplanconsolidation.remaining_balance ?? row.total)
