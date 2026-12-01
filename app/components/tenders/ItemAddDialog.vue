@@ -48,7 +48,12 @@
             </table>
           </div>
 
-          <div v-else class="py-8 text-center text-sm text-base-content/40">No matching APP line items.</div>
+          <div v-else class="px-6 py-8 text-center text-sm text-base-content/50">
+            <template v-if="provisional">
+              No approved Provisional Procurement line matches this tender’s procurement method, group, expense category, and award type. Go back to Request details and make those four fields match the approved exemption line.
+            </template>
+            <template v-else>No matching APP line items.</template>
+          </div>
         </div>
 
         <div class="mt-3 flex items-center justify-between text-xs text-base-content/50">
@@ -76,6 +81,7 @@
 <script setup>
 const props = defineProps({
   hasValidApp: { type: Boolean, default: false },
+  provisional: { type: Boolean, default: false },
   tenderUuid: { type: String, required: true },
 })
 

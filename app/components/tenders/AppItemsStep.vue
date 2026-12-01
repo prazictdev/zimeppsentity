@@ -127,6 +127,7 @@
     <TendersItemAddDialog
       ref="addDialog"
       :has-valid-app="hasValidApp"
+      :provisional="tender?.app_status === 'PROVISIONAL'"
       :tender-uuid="tenderUuid"
       @select-app="onAppItemPicked"
       @manual="onManualAdd"

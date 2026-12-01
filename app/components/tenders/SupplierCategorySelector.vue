@@ -11,8 +11,19 @@
           <span>No categories set. Select at least one required supplier category before continuing.</span>
         </div>
         <div v-else class="mt-2 flex flex-wrap gap-1">
-          <span v-for="category in item.supplier_categories" :key="category.id" class="badge badge-outline badge-sm">
-            {{ category.code }} · {{ category.name }}
+          <span
+            v-for="category in item.supplier_categories"
+            :key="category.id"
+            class="tooltip tooltip-top"
+            :data-tip="category.name"
+          >
+            <span
+              class="badge badge-outline badge-sm font-mono"
+              tabindex="0"
+              :aria-label="`${category.code}: ${category.name}`"
+            >
+              {{ category.code }}
+            </span>
           </span>
         </div>
       </div>
