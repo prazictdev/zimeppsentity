@@ -12,16 +12,20 @@
           </div>
           <h3 class="mt-2 pr-20 text-lg font-semibold leading-6">{{ item.description }}</h3>
 
-          <dl class="mt-4 grid overflow-hidden rounded-field border border-base-300 bg-base-100 text-sm">
+          <dl class="mt-4 grid overflow-hidden rounded-field border border-base-300 bg-base-100 text-sm sm:grid-cols-2">
             <template v-if="!isAppLine">
               <div class="border-b border-base-200 px-3 py-2.5 sm:border-b-0 sm:border-r">
                 <dt class="text-xs text-base-content/45">Quantity</dt>
                 <dd class="mt-0.5 font-semibold tabular-nums">{{ item.quantity }}</dd>
               </div>
             </template>
-            <div class="px-3 py-2.5">
+            <div class="border-b border-base-200 px-3 py-2.5 sm:border-b-0" :class="{ 'sm:border-r': isAppLine }">
               <dt class="text-xs text-base-content/45">{{ isAppLine ? 'Budget allocated' : 'Line total' }}</dt>
               <dd class="mt-0.5 font-semibold tabular-nums">{{ formatMoney(item.total) }}</dd>
+            </div>
+            <div v-if="isAppLine" class="px-3 py-2.5">
+              <dt class="text-xs text-base-content/45">Budget remaining</dt>
+              <dd class="mt-0.5 font-semibold tabular-nums text-success">{{ formatMoney(parentRemainingBudget) }}</dd>
             </div>
           </dl>
 
@@ -190,7 +194,6 @@
                 <td class="text-right font-medium tabular-nums">{{ formatMoney(product.unit_price) }}</td>
                 <td class="text-right">
                   <p class="font-semibold tabular-nums">{{ formatMoney(product.budget_amount) }}</p>
-                  <p v-if="isAppLine" class="mt-1 text-xs text-base-content/45">{{ formatMoney(productRemainingAfterAllocation(product)) }} remaining</p>
                 </td>
                 <td>
                   <div class="flex justify-end gap-1">
@@ -329,6 +332,13 @@ const appReference = computed(() =>
     ?? props.item?.annualprocurementplanconsolidation?.reference_no
     ?? '',
 )
+const parentRemainingBudget = computed(() => {
+  const publishedRemaining = isConsolidatedAppLine.value
+    ? Number(props.item?.annualprocurementplanconsolidation?.remaining_balance ?? 0)
+    : Number(props.item?.annualprocurementplanitem?.remaining_balance ?? 0)
+
+  return Math.max(0, publishedRemaining - Number(props.item?.total ?? 0))
+})
 const availableProductBudget = computed(() => {
   const publishedRemaining = Number(props.item?.annualprocurementplanitem?.remaining_balance ?? 0)
   return isAppLine.value
@@ -418,11 +428,6 @@ function allocatedProductTotal(excludingProductId = null) {
   return products.value
     .filter(product => product.id !== excludingProductId)
     .reduce((sum, product) => sum + Number(product.budget_amount ?? 0), 0)
-}
-
-function productRemainingAfterAllocation(product) {
-  const publishedRemaining = Number(product.annualprocurementplanitem?.remaining_balance ?? 0)
-  return Math.max(0, publishedRemaining - allocatedBudgetForPlanItem(product.annualprocurementplanitem_id))
 }
 
 async function openAddProduct() {
