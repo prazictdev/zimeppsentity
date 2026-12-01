@@ -8,7 +8,7 @@
       </div>
     </div>
 
-    <div v-if="localDraftRecovered" class="alert alert-info border border-info/30 bg-info/10">
+    <div v-if="localDraftRecovered" role="alert" class="alert alert-info alert-soft">
       <Icon name="lucide:history" class="h-5 w-5 shrink-0" />
       <div class="min-w-0 flex-1">
         <p class="font-medium">Recovered browser draft</p>
