@@ -8,7 +8,7 @@
     <div v-if="importError" class="alert alert-warning py-2 text-sm"><Icon name="lucide:triangle-alert" class="h-4 w-4 shrink-0" /><span>{{ importError }}</span></div>
     <input ref="questionFileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" @change="uploadQuestions">
     <div v-if="loading" class="card border border-base-200 bg-base-100"><div class="card-body flex items-center justify-center gap-2 p-10"><span class="loading loading-spinner" /> Loading products and eligibility groups…</div></div>
-    <div v-else-if="!products.length" class="card border border-dashed border-warning/50 bg-warning/5"><div class="card-body items-center p-10 text-center"><Icon name="lucide:package-x" class="h-10 w-10 text-warning" /><p class="font-medium">No evaluation items are available.</p><p class="text-sm text-base-content/60">Go back to Step 2 and add a line item before configuring technical evaluation.</p></div></div>
+    <div v-else-if="!products.length" class="card border border-dashed border-warning/50 bg-warning/5"><div class="card-body items-center p-10 text-center"><Icon name="lucide:package-x" class="h-10 w-10 text-warning" /><p class="font-medium">No evaluation items are available.</p><p class="text-sm text-base-content/60">Go back to Step 2 and add a lot before configuring technical evaluation.</p></div></div>
 
     <template v-else>
       <div class="space-y-4">

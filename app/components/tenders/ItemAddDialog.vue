@@ -1,7 +1,7 @@
 <template>
   <dialog ref="dialogEl" class="modal">
     <div class="modal-box max-w-4xl">
-      <h3 class="text-lg font-bold">Add line item</h3>
+      <h3 class="text-lg font-bold">Add lot</h3>
 
       <template v-if="hasValidApp">
         <p class="mt-1 text-sm text-base-content/60">

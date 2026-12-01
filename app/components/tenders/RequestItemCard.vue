@@ -79,10 +79,10 @@
           </div>
         </div>
         <div class="absolute right-5 top-5 flex gap-1">
-          <button v-if="!isAppLine" type="button" class="btn btn-ghost btn-square btn-sm" title="Edit line item" aria-label="Edit line item" @click="emit('edit-item', item)">
+          <button v-if="!isAppLine" type="button" class="btn btn-ghost btn-square btn-sm" title="Edit lot" aria-label="Edit lot" @click="emit('edit-item', item)">
             <Icon name="lucide:pencil" class="h-4 w-4" />
           </button>
-          <button type="button" class="btn btn-ghost btn-square btn-sm text-error" title="Delete line item" aria-label="Delete line item" @click="emit('delete-item', item)">
+          <button type="button" class="btn btn-ghost btn-square btn-sm text-error" title="Delete lot" aria-label="Delete lot" @click="emit('delete-item', item)">
             <Icon name="lucide:trash-2" class="h-4 w-4" />
           </button>
         </div>

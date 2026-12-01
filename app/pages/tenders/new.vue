@@ -151,7 +151,7 @@
                 @click="openAddLineItem"
               >
                 <Icon name="lucide:plus" class="h-4 w-4" />
-                Add line item
+                Add lot
               </button>
             </div>
           </div>
@@ -268,7 +268,7 @@ useHead({ title: 'New Tender' })
 
 const BASE_STEPS = [
   { id: 'request', label: 'Request details', shortLabel: 'Request', icon: 'lucide:file-input', description: 'Capture the procurement request, tender scope and planning information.' },
-  { id: 'items', label: 'Line items', shortLabel: 'Items', icon: 'lucide:list-tree', description: 'Add the goods, works or services and connect them to an eligible procurement plan line.' },
+  { id: 'items', label: 'Lots', shortLabel: 'Lots', icon: 'lucide:list-tree', description: 'Add the goods, works or services and connect them to an eligible procurement plan line.' },
   { id: 'eligibility', label: 'Eligibility criteria', shortLabel: 'Eligibility', icon: 'lucide:files', description: 'Define the documents and declarations every bidder must provide.' },
   { id: 'technical', label: 'Technical evaluation', shortLabel: 'Technical', icon: 'lucide:clipboard-check', description: 'Set the technical response structure, questions and evaluation rules.' },
   { id: 'finance', label: 'Financial schedule', shortLabel: 'Finance', icon: 'lucide:calculator', description: 'Review the pricing schedule that bidders will complete.' },
@@ -308,7 +308,7 @@ const currentStepTitle = computed(() => {
   if (currentStepId.value !== 'items') return currentStepLabel.value
   return tender.value?.procurementgroup?.code === 'CONSULTANCY'
     ? 'Consultancy budget & Terms of Reference'
-    : 'Line items & breakdown'
+    : 'Lots & breakdown'
 })
 const canAddLineItem = computed(() => Boolean(appItemsStepRef.value?.canAddMore) && !appItemsStepRef.value?.loading)
 const completionPercent = computed(() => Math.round(((currentStepIndex.value + 1) / wizardSteps.value.length) * 100))

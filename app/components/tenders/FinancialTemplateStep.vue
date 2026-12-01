@@ -19,7 +19,7 @@
         class="btn btn-error btn-sm justify-self-end"
         @click.prevent="emit('back')"
       >
-        Go back to line items
+        Go back to lots
       </NuxtLink>
     </div>
 

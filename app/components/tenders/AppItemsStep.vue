@@ -15,7 +15,7 @@
       </span>
     </div>
 
-    <div v-if="loading" class="space-y-3" aria-label="Loading line items">
+    <div v-if="loading" class="space-y-3" aria-label="Loading lots">
       <div v-for="n in 2" :key="n" class="rounded-box border border-base-200 p-5">
         <div class="flex items-start gap-4">
           <div class="skeleton h-10 w-10 rounded-box" />
@@ -36,7 +36,7 @@
         <div class="mx-auto grid h-12 w-12 place-items-center rounded-full bg-base-200 text-base-content/45">
           <Icon name="lucide:list-plus" class="h-6 w-6" />
         </div>
-        <h3 class="mt-4 font-semibold">No line items yet</h3>
+        <h3 class="mt-4 font-semibold">No lots yet</h3>
         <p class="mt-1 max-w-sm text-sm text-base-content/55">Add the goods, works, or services covered by this tender.</p>
       </div>
     </div>
@@ -104,9 +104,9 @@
         />
         <div>
           <p class="font-medium">
-            {{ requestItems.length }} {{ requestItems.length === 1 ? 'line item' : 'line items' }} added
+            {{ requestItems.length }} {{ requestItems.length === 1 ? 'lot' : 'lots' }} added
           </p>
-          <p v-if="requestItems.length === 0" class="text-xs text-base-content/50">Add a line item to continue.</p>
+          <p v-if="requestItems.length === 0" class="text-xs text-base-content/50">Add a lot to continue.</p>
           <p v-else-if="missingCategoryItems.length" class="text-xs text-warning">
             {{ missingCategoryItems.length }} {{ missingCategoryItems.length === 1 ? 'lot needs' : 'lots need' }} at least one required supplier category.
           </p>
@@ -149,8 +149,8 @@
 
     <dialog ref="deleteDialog" class="modal">
       <div class="modal-box">
-        <h3 class="text-lg font-bold">Delete line item?</h3>
-        <p class="py-2 text-sm">Remove this line item and all its products from the tender?</p>
+        <h3 class="text-lg font-bold">Delete lot?</h3>
+        <p class="py-2 text-sm">Remove this lot and all its products from the tender?</p>
         <div class="modal-action">
           <button type="button" class="btn" @click="closeDeleteDialog">Cancel</button>
           <button type="button" class="btn btn-error" :disabled="deleting" @click="doDelete">
@@ -275,7 +275,7 @@ const formMode = ref('create')
 const editingItem = ref(null)
 const pendingAppItem = ref(null)
 
-const formModalTitle = ref('Line item')
+const formModalTitle = ref('Lot')
 const formModalSubmitLabel = ref('Save')
 const formAppRef = ref('')
 const formBudgetOnly = ref(false)
@@ -380,7 +380,7 @@ async function loadAll() {
       return
     }
     if (itemsRes.error.value) {
-      errorMessage.value = 'Failed to load tender line items.'
+      errorMessage.value = 'Failed to load tender lots.'
       return
     }
     tender.value = tenderRes.data.value?.data ?? null
@@ -462,7 +462,7 @@ function onManualAdd() {
   addDialog.value?.close?.()
   pendingAppItem.value = null
   formMode.value = 'create'
-  formModalTitle.value = 'Add line item (manual)'
+  formModalTitle.value = 'Add lot (manual)'
   formModalSubmitLabel.value = 'Add item'
   configureFormForManual()
   formModal.value?.open?.()
@@ -471,7 +471,7 @@ function onManualAdd() {
 function openEdit(row) {
   editingItem.value = row
   formMode.value = 'edit'
-  formModalTitle.value = 'Edit line item'
+  formModalTitle.value = 'Edit lot'
   formModalSubmitLabel.value = 'Save changes'
   pendingAppItem.value = row.annualprocurementplanitem ?? row.annualprocurementplanconsolidation ?? null
   const initial = configureFormForEdit(row)
