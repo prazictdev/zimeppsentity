@@ -112,35 +112,37 @@
               </template>
             </p>
           </div>
-          <button
-            v-if="externalRequest"
-            type="button"
-            class="btn btn-outline btn-sm"
-            @click="emit('allocate-external-items', item)"
-          >
-            <Icon name="lucide:list-checks" class="h-4 w-4" />
-            Allocate request items
-          </button>
-          <button
-            v-if="!isConsolidatedAppLine"
-            type="button"
-            class="btn btn-outline btn-sm"
-            :disabled="!isAppLine && remainingQty <= 0"
-            @click="openAddProduct"
-          >
-            <Icon name="lucide:plus" class="h-4 w-4" />
-            Add product / service
-          </button>
-          <button
-            v-if="!isConsolidatedAppLine"
-            type="button"
-            class="btn btn-outline btn-sm"
-            :disabled="!isAppLine && remainingQty <= 0"
-            @click="openBulkProducts"
-          >
-            <Icon name="lucide:list-plus" class="h-4 w-4" />
-            Bulk add
-          </button>
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <button
+              v-if="externalRequest"
+              type="button"
+              class="btn btn-outline btn-sm"
+              @click="emit('allocate-external-items', item)"
+            >
+              <Icon name="lucide:list-checks" class="h-4 w-4" />
+              Allocate request items
+            </button>
+            <button
+              v-if="!isConsolidatedAppLine"
+              type="button"
+              class="btn btn-outline btn-sm"
+              :disabled="!isAppLine && remainingQty <= 0"
+              @click="openAddProduct"
+            >
+              <Icon name="lucide:plus" class="h-4 w-4" />
+              Add product / service
+            </button>
+            <button
+              v-if="!isConsolidatedAppLine"
+              type="button"
+              class="btn btn-outline btn-sm"
+              :disabled="!isAppLine && remainingQty <= 0"
+              @click="openBulkProducts"
+            >
+              <Icon name="lucide:list-plus" class="h-4 w-4" />
+              Bulk products / services
+            </button>
+          </div>
         </div>
 
         <div v-if="!products.length" class="mt-4 flex min-h-28 flex-col items-center justify-center rounded-field border border-dashed border-base-300 bg-base-200/15 p-6 text-center">
