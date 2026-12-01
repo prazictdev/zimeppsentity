@@ -105,6 +105,9 @@ test('grid component compiles and adds local rows, selects UNSPSC, and restores 
   assert.match(componentSource, /<Teleport :to="fullscreenGridHost" :disabled="!fullscreenOpen">/);
   assert.match(componentSource, /'Full screen'/);
   assert.doesNotMatch(componentSource, /await runLocalMatching\(prepared\)/);
+  assert.doesNotMatch(componentSource, /loadUnspscCatalogue|unspsc-catalogue/);
+  assert.match(componentSource, /unspsc-search/);
+  assert.match(componentSource, /unspsc-match/);
   assert.match(componentSource, /v-if="showUnspscStep">UNSPSC \*<\/th>/);
   assert.match(componentSource, /v-model="row.minimum_service_delivery_standard_id"/);
   assert.match(componentSource, /v-model="row.comments"/);
@@ -115,6 +118,7 @@ test('grid component compiles and adds local rows, selects UNSPSC, and restores 
   const code = `
     import { ref, computed } from '${import.meta.resolve('vue')}';
     export const local = new Map();
+    export const requests = [];
     const window = { localStorage: { getItem: key => local.get(key), setItem: (key, value) => local.set(key, value) } };
     export let leaveGuard;
     const onMounted = () => {}, onBeforeUnmount = () => {}, onBeforeRouteLeave = guard => { leaveGuard = guard; }, watch = () => {};
@@ -126,9 +130,12 @@ test('grid component compiles and adds local rows, selects UNSPSC, and restores 
       procurementgroups: [{ id: 22, code: 'CONSULTANCY', name: 'Consultancy' }],
     });
     const useExemptionStore = () => ({});
-    const usePeClient = () => async url => url.endsWith('/unspsc-catalogue')
-      ? { data: { revision: 'test', items: [{ id: 9, code: '43211503', name: 'Notebook computers' }] } }
-      : { data: {} };
+    const usePeClient = () => async (url, options = {}) => {
+      requests.push({ url, options });
+      if (url.includes('/unspsc-search?')) return { data: { data: [{ id: 9, code: '43211503', name: 'Notebook computers' }], current_page: 1, last_page: 1 } };
+      if (url.endsWith('/unspsc-match')) return { data: options.body.items.map(item => ({ uuid: item.uuid, candidates: [{ id: 9, code: '43211503', name: 'Notebook computers' }] })) };
+      return { data: {} };
+    };
     ${script.content
       .replace("'../../utils/planItemGrid'", JSON.stringify(new URL('../app/utils/planItemGrid.js', import.meta.url).href))
       .replace("'../../utils/unspscBrowserCatalogue'", JSON.stringify(new URL('../app/utils/unspscBrowserCatalogue.js', import.meta.url).href))}
@@ -169,6 +176,8 @@ test('grid component compiles and adds local rows, selects UNSPSC, and restores 
   vm.openSearch(vm.rows.value[0]); await vm.search(1);
   vm.choose(vm.hits.value[0]);
   assert.equal(vm.rows.value[0].unspsc_id, 9);
+  assert.ok(module.requests.some(request => request.url.includes('/unspsc-search?')));
+  assert.ok(module.requests.every(request => !request.url.includes('/unspsc-catalogue')));
   await vm.initializeDraft(); assert.equal(vm.rows.value[0].unspsc_id, 9); assert.equal(vm.rows.value.length, 3);
   const keptIds = [vm.rows.value[0].uuid, vm.rows.value[2].uuid];
   vm.removeRow(vm.rows.value[1]);

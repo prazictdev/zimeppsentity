@@ -17,13 +17,12 @@ export function gridPayload(row) {
     .map(key => [key, row[key] === '' && key !== 'description' ? null : row[key]]));
 }
 export function newExemptionGridRow(uuid) {
-  return { ...newGridRow(uuid), grounds: [], evidence_document_key: '' };
+  return { ...newGridRow(uuid), grounds: [] };
 }
 export function exemptionGridPayload(row) {
   return {
     ...gridPayload(row),
     grounds: (row.grounds || []).map(({ exemption_type_id, justification, requested_terms }) => ({ exemption_type_id, justification, requested_terms })),
-    evidence_document_key: row.evidence_document_key || null,
   };
 }
 export function loadGridDraft(storage, key) {

@@ -59,14 +59,14 @@
             <button type="button" :class="['btn btn-sm', rowFilter === 'matched' ? 'btn-success' : 'btn-outline']" @click="rowFilter = 'matched'"><Icon name="lucide:circle-check" />Matched {{ matchedRows }}</button>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button v-if="workflowStep === 2" class="btn btn-outline btn-sm" :disabled="submitting || matching || !ready" @click="runLocalMatching(rows)"><span v-if="matching" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:sparkles" />{{ matching ? 'Matching…' : `Match ${unclassifiedRows} UNSPSC` }}</button>
+              <button v-if="workflowStep === 2" class="btn btn-outline btn-sm" :disabled="submitting || matching || !ready" @click="runServerMatching(rows)"><span v-if="matching" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:sparkles" />{{ matching ? 'Matching…' : `Match ${unclassifiedRows} UNSPSC` }}</button>
               <button v-if="workflowStep === 3" class="btn btn-outline btn-sm" :disabled="submitting || matching || !ready" @click="validateNsplReadiness"><Icon name="lucide:shield-check" />Validate NSPL readiness</button>
               <button v-if="workflowStep === 4" class="btn btn-primary btn-sm" :disabled="submitting || !ready" @click="openUploadDialog"><Icon name="lucide:cloud-upload" />Upload {{ rows.length }} {{ rows.length === 1 ? 'item' : 'items' }}</button>
             </div>
           </div>
         <fieldset :disabled="submitting" :class="['mt-3 min-h-0 min-w-0 flex-1 overflow-auto rounded-xl border border-base-300', fullscreenOpen ? 'h-full' : 'max-h-[65vh]']">
           <table class="item-grid table table-sm">
-            <thead><tr><th>Row</th><th>Description *</th><th v-if="showUnspscStep">UNSPSC *</th><th>Reference</th><th v-for="column in lookupColumns" :key="column.key">{{ column.label }}</th><th>Preferred scope</th><th v-if="exemptionMode">Exemption grounds *</th><th v-if="exemptionMode">Evidence document key</th><th>Quantity</th><th>Unit cost</th><th>Quarter</th><th>Expense</th><th>Award type</th><th v-for="column in dayColumns" :key="column.key">{{ column.label }}</th><th v-if="showPrequalificationColumn">Pre-qualification</th><th v-if="showEoiColumns">EOI</th><th v-for="column in flagColumns" :key="column.key">{{ column.label }}</th><th v-for="column in displayedDateColumns" :key="column.key">{{ column.label }}</th><th>Minimum service delivery standard</th><th>Comments</th></tr></thead>
+            <thead><tr><th>Row</th><th>Description *</th><th v-if="showUnspscStep">UNSPSC *</th><th>Reference</th><th v-for="column in lookupColumns" :key="column.key">{{ column.label }}</th><th>Preferred scope</th><th v-if="exemptionMode">Exemption grounds *</th><th>Quantity</th><th>Unit cost</th><th>Quarter</th><th>Expense</th><th>Award type</th><th v-for="column in dayColumns" :key="column.key">{{ column.label }}</th><th v-if="showPrequalificationColumn">Pre-qualification</th><th v-if="showEoiColumns">EOI</th><th v-for="column in flagColumns" :key="column.key">{{ column.label }}</th><th v-for="column in displayedDateColumns" :key="column.key">{{ column.label }}</th><th>Minimum service delivery standard</th><th>Comments</th></tr></thead>
             <tbody><template v-for="row in visibleRows" :key="row.uuid">
               <tr :class="['align-top', showUnspscStep && !row.unspsc_id ? 'bg-warning/10' : '']">
                 <td><span class="block mb-2">{{ rowNumber(row) }}</span><button type="button" class="btn btn-error btn-outline btn-xs btn-square" aria-label="Delete row" title="Delete row" :disabled="row._sent || submitting" @click="removeRow(row)"><Icon name="lucide:trash-2" /></button></td>
@@ -76,7 +76,6 @@
                 <td v-for="column in lookupColumns" :key="column.key"><select v-model="row[column.key]" class="select select-sm w-44" :disabled="row._sent" :aria-label="column.label"><option :value="null">Select</option><option v-for="option in store[column.list]" :key="option.id" :value="option.id">{{ option.name }}</option></select></td>
                 <td class="min-w-56"><select v-model="row.competition_scope" class="select select-sm w-44" :disabled="row._sent" aria-label="Preferred competition scope"><option value="DOMESTIC">Domestic</option><option value="INTERNATIONAL">International</option></select></td>
                 <td v-if="exemptionMode" class="min-w-64"><div class="mb-2 flex max-w-64 flex-wrap gap-1"><span v-for="ground in row.grounds || []" :key="ground.exemption_type_id" class="badge badge-outline badge-sm">{{ typeName(ground.exemption_type_id) }}</span><span v-if="!row.grounds?.length" class="text-xs text-warning">No grounds selected</span></div><button type="button" class="btn btn-outline btn-xs" :disabled="row._sent" @click="openGrounds(row)"><Icon name="lucide:tags" />Configure grounds</button></td>
-                <td v-if="exemptionMode"><input v-model.trim="row.evidence_document_key" class="input input-sm w-56" :disabled="row._sent" placeholder="Optional Docman key" /></td>
                 <td v-for="field in ['quantity', 'unit_cost']" :key="field"><input v-model.number="row[field]" type="number" min="0" step="0.01" class="input input-sm w-28" :disabled="row._sent" :aria-label="field === 'quantity' ? 'Quantity' : 'Unit cost'" /></td>
                 <td><select v-model="row.quarter" class="select select-sm w-24" :disabled="row._sent" aria-label="Quarter"><option :value="null">Select</option><option v-for="q in ['Q1','Q2','Q3','Q4']" :key="q">{{ q }}</option></select></td>
                 <td><select v-model="row.expensecategory" class="select select-sm w-28" :disabled="row._sent" aria-label="Expense"><option>MOOE</option><option>CapEx</option></select></td>
@@ -95,7 +94,7 @@
                 <td><select v-model="row.minimum_service_delivery_standard_id" class="select select-sm w-72" :disabled="row._sent" aria-label="Minimum service delivery standard"><option :value="null">Not applicable</option><option v-for="standard in serviceDeliveryStandards" :key="standard.id" :value="standard.id">{{ standard.name }}</option></select></td>
                 <td><textarea v-model="row.comments" rows="2" class="textarea w-72" :disabled="row._sent" aria-label="Optional comments" maxlength="5000" placeholder="Optional" /></td>
               </tr>
-            </template><tr v-if="!visibleRows.length"><td :colspan="15 + dayColumns.length + flagColumns.length + displayedDateColumns.length + Number(showPrequalificationColumn) + Number(showEoiColumns) + Number(showUnspscStep) + (exemptionMode ? 2 : 0)" class="empty-grid py-16 text-base-content/50">{{ emptyGridMessage }}</td></tr></tbody>
+            </template><tr v-if="!visibleRows.length"><td :colspan="15 + dayColumns.length + flagColumns.length + displayedDateColumns.length + Number(showPrequalificationColumn) + Number(showEoiColumns) + Number(showUnspscStep) + Number(exemptionMode)" class="empty-grid py-16 text-base-content/50">{{ emptyGridMessage }}</td></tr></tbody>
           </table>
         </fieldset>
         <div class="mt-3 flex items-center justify-between gap-3"><div class="flex items-center gap-2 text-xs text-base-content/60" role="status"><span v-if="ready" class="status status-success status-xs" />{{ catalogueStatus || saveStatus || 'Preparing your draft…' }}</div><div class="flex items-center gap-2"><button class="btn btn-sm" :disabled="page <= 1 || submitting" @click="page--">Previous</button><span class="text-sm">{{ page }} / {{ lastPage }}</span><button class="btn btn-sm" :disabled="page >= lastPage || submitting" @click="page++">Next</button></div></div>
@@ -154,7 +153,6 @@
 
 <script setup>
 import { exemptionGridDraftKey, exemptionGridPayload, gridDraftKey, supplementGridDraftKey, newExemptionGridRow, newGridRow, loadGridDraft, saveGridDraft, uploadGridRows } from '../../utils/planItemGrid';
-import { loadUnspscCatalogue, matchUnspscRows, searchUnspscCatalogue } from '../../utils/unspscBrowserCatalogue';
 const props = defineProps({
   planUuid: { type: String, required: true },
   exemptionUuid: { type: String, default: null },
@@ -353,22 +351,44 @@ async function importRows(importedRows, warnings = []) {
   notice.value = `${prepared.length} rows loaded into this browser. Assign a UNSPSC commodity to every row before bulk upload.${warnings.length ? ` ${warnings.length} lookup warning(s) need review.` : ''}`;
   saveDraft();
 }
-async function runLocalMatching(targetRows) {
+function unspscEndpoint(action) {
+  return supplementMode.value
+    ? `/api/v1/annual-procurement-plans/${props.planUuid}/supplements/${props.supplementUuid}/items/${action}`
+    : `/api/v1/annual-procurement-plans/${props.planUuid}/items/${action}`;
+}
+async function runServerMatching(targetRows) {
   const candidates = targetRows.filter(row => !row.unspsc_id);
   if (!candidates.length || matching.value) return;
-  matching.value = true; errorMessage.value = ''; catalogueStatus.value = 'Loading the browser UNSPSC catalogue…';
+  matching.value = true; errorMessage.value = ''; catalogueStatus.value = `Matching 0 / ${candidates.length} against the cached UNSPSC catalogue…`;
   try {
-    const catalogue = await loadUnspscCatalogue(client, props.planUuid, props.supplementUuid);
-    catalogueStatus.value = `${catalogue.items.length.toLocaleString()} commodities ready in ${catalogue.cached ? 'browser cache' : 'browser memory'}. Matching 0 / ${candidates.length}…`;
-    const matched = await matchUnspscRows(catalogue.index, candidates, (done, total) => { catalogueStatus.value = `${catalogue.items.length.toLocaleString()} commodities ready. Matching ${done.toLocaleString()} / ${total.toLocaleString()}…`; });
-    catalogueStatus.value = `${catalogue.items.length.toLocaleString()} commodities cached in this browser.`;
+    let matched = 0;
+    for (let offset = 0; offset < candidates.length; offset += 100) {
+      const batch = candidates.slice(offset, offset + 100);
+      const response = await client(unspscEndpoint('unspsc-match'), {
+        method: 'POST',
+        body: { items: batch.map(row => ({ uuid: row.uuid, description: row.description, imported_object_code: row.imported_object_code || null })) },
+      });
+      const suggestions = new Map((response.data || []).map(result => [result.uuid, result.candidates?.[0] || null]));
+      batch.forEach(row => {
+        const best = suggestions.get(row.uuid);
+        if (!best) return;
+        row.unspsc_id = best.id;
+        row.unspsc_label = `${best.code} · ${best.name}`;
+        row.unspsc_confirmed = true;
+        row.unspsc_match_source = row.imported_object_code ? 'imported-code' : 'server-description';
+        matched++;
+      });
+      catalogueStatus.value = `Matching ${Math.min(offset + batch.length, candidates.length).toLocaleString()} / ${candidates.length.toLocaleString()} against the cached UNSPSC catalogue…`;
+      saveDraft();
+    }
+    catalogueStatus.value = 'UNSPSC matching uses the server cache; no catalogue was downloaded.';
     const remaining = rows.value.filter(row => !row.unspsc_id).length;
-    notice.value = `${matched} row(s) assigned the first local UNSPSC match.${remaining ? ` ${remaining} unmatched row(s) are shown below.` : ' Every row now has a match.'}`;
+    notice.value = `${matched} row(s) assigned the best UNSPSC match.${remaining ? ` ${remaining} unmatched row(s) are shown below.` : ' Every row now has a match.'}`;
     if (remaining) rowFilter.value = 'unmatched';
     saveDraft();
   } catch (error) {
     catalogueStatus.value = '';
-    errorMessage.value = error.data?.message || error.message || 'Could not load the UNSPSC catalogue for local matching.';
+    errorMessage.value = error.data?.message || error.message || 'Could not match the items against the UNSPSC catalogue.';
   } finally { matching.value = false; }
 }
 function validateNsplReadiness() {
@@ -452,10 +472,10 @@ async function search(targetPage) {
   if (query.value.trim().length < 2) { searchError.value = 'Enter at least two characters.'; return; }
   const generation = ++searchGeneration; searching.value = true; searchError.value = ''; hits.value = [];
   try {
-    const catalogue = await loadUnspscCatalogue(client, props.planUuid, props.supplementUuid);
-    const response = searchUnspscCatalogue(catalogue.index, query.value.trim(), targetPage);
+    const params = new URLSearchParams({ q: query.value.trim(), page: String(targetPage) });
+    const result = await client(`${unspscEndpoint('unspsc-search')}?${params.toString()}`);
     if (generation !== searchGeneration) return;
-    hits.value = response.data; searchPage.value = response.current_page; searchLastPage.value = response.last_page; searched.value = true;
+    hits.value = result.data.data; searchPage.value = result.data.current_page; searchLastPage.value = result.data.last_page; searched.value = true;
   } catch (error) { if (generation === searchGeneration) searchError.value = error.data?.message || 'Search failed. Try again.'; }
   finally { if (generation === searchGeneration) searching.value = false; }
 }
