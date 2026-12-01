@@ -26,8 +26,20 @@ export const TenderStep1Schema = yup.object({
     is: 'EXTERNAL_API',
     then: schema => schema.required('Select a pending external procurement request'),
   }),
-  project_id: yup.number().typeError('Select a project').required('Project is required'),
-  project_milestone_id: yup.number().typeError('Select a project milestone').required('Project milestone is required'),
+  project_id: yup
+    .number()
+    .nullable()
+    .transform((value, originalValue) => originalValue === '' ? null : value)
+    .typeError('Select a project'),
+  project_milestone_id: yup
+    .number()
+    .nullable()
+    .transform((value, originalValue) => originalValue === '' ? null : value)
+    .typeError('Select a project milestone')
+    .when('project_id', {
+      is: projectId => projectId != null,
+      then: schema => schema.required('Project milestone is required when a project is selected'),
+    }),
   user_requisition_date: yup
     .date()
     .transform((value, originalValue) => originalValue === '' ? null : value)

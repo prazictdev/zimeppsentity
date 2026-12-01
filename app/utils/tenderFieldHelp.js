@@ -11,7 +11,7 @@ export const TENDER_FIELD_HELP = {
   },
   project_id: {
     title: 'Project',
-    intro: 'The registered running project that this procurement activity supports.',
+    intro: 'Optionally select the registered running project that this procurement activity supports.',
   },
   project_milestone_id: {
     title: 'Project milestone',

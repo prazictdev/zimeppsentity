@@ -177,15 +177,15 @@
                 Project and timing
               </h2>
               <p class="mt-1 text-sm leading-relaxed text-base-content/60">
-                Link this tender to a registered project milestone so procurement activity can be tracked against delivery.
+                Optionally link this tender to a registered project milestone so procurement activity can be tracked against delivery.
               </p>
             </div>
           </header>
           <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <label class="fieldset">
-              <TendersFieldLegend help-key="project_id" label="Project" />
-              <select v-model="form.project_id" class="select select-bordered w-full" required>
-                <option :value="null" disabled>Select an active project</option>
+              <TendersFieldLegend help-key="project_id" label="Project (optional)" />
+              <select v-model="form.project_id" class="select select-bordered w-full">
+                <option :value="null">No project</option>
                 <option v-for="project in projects" :key="project.id" :value="project.id">{{ project.title }}{{ project.location ? ` — ${project.location}` : '' }}</option>
               </select>
               <span v-if="errors.project_id" class="label text-error">{{ errors.project_id }}</span>
@@ -193,7 +193,7 @@
             </label>
             <label class="fieldset">
               <TendersFieldLegend help-key="project_milestone_id" label="Project milestone" />
-              <select v-model="form.project_milestone_id" class="select select-bordered w-full" :disabled="!selectedProject" required>
+              <select v-model="form.project_milestone_id" class="select select-bordered w-full" :disabled="!selectedProject">
                 <option :value="null" disabled>{{ selectedProject ? 'Select a milestone' : 'Select a project first' }}</option>
                 <option v-for="milestone in availableProjectMilestones" :key="milestone.id" :value="milestone.id">{{ milestone.title }} · {{ formatMilestoneDate(milestone.due_date) }}</option>
               </select>
