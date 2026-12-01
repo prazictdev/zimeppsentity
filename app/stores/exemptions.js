@@ -6,6 +6,7 @@ export const useExemptionStore = defineStore('exemptions', () => {
   const items = ref([]);
   const current = ref(null);
   const workflowActions = ref([]);
+  const workflowContext = ref({ eligible_reviewers: [], eligible_approvers: [], approval_route: null });
   const history = ref([]);
   const loading = ref(false);
 
@@ -37,7 +38,13 @@ export const useExemptionStore = defineStore('exemptions', () => {
 
   const refreshWorkflow = async (uuid) => {
     const [actionResult, historyResult] = await Promise.all([api.actions(uuid), api.transitions(uuid)]);
-    workflowActions.value = actionResult.error ? [] : (payloadData(actionResult.data)?.actions ?? payloadData(actionResult.data) ?? []);
+    const actionPayload = actionResult.error ? null : payloadData(actionResult.data);
+    workflowActions.value = actionPayload?.actions ?? (Array.isArray(actionPayload) ? actionPayload : []);
+    workflowContext.value = actionPayload ? {
+      eligible_reviewers: actionPayload.eligible_reviewers ?? [],
+      eligible_approvers: actionPayload.eligible_approvers ?? [],
+      approval_route: actionPayload.approval_route ?? null,
+    } : { eligible_reviewers: [], eligible_approvers: [], approval_route: null };
     history.value = historyResult.error ? [] : (payloadData(historyResult.data) ?? []);
   };
 
@@ -54,7 +61,7 @@ export const useExemptionStore = defineStore('exemptions', () => {
   };
 
   return {
-    items, current, workflowActions, history, loading,
+    items, current, workflowActions, workflowContext, history, loading,
     fetchAll, fetchOne, refreshWorkflow,
     create: payload => mutate(() => api.create(payload), 'Exemption application created.'),
     update: (uuid, payload) => mutate(() => api.update(uuid, payload), 'Exemption application updated.', uuid),
@@ -62,6 +69,6 @@ export const useExemptionStore = defineStore('exemptions', () => {
     addItem: (uuid, payload) => mutate(() => api.addItem(uuid, payload), 'Exemption item added.', uuid),
     updateItem: (uuid, itemId, payload) => mutate(() => api.updateItem(uuid, itemId, payload), 'Exemption item updated.', uuid),
     removeItem: (uuid, itemId) => mutate(() => api.removeItem(uuid, itemId), 'Exemption item removed.', uuid),
-    transition: (uuid, action, comment) => mutate(() => api.transition(uuid, action, comment), 'Workflow updated.', uuid),
+    transition: (uuid, action, comment, context = {}) => mutate(() => api.transition(uuid, action, comment, context), 'Workflow updated.', uuid),
   };
 });

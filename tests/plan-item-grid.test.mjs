@@ -225,3 +225,14 @@ test('does not render exemption-dependent dialogs before the application loads',
   assert.match(source, /<dialog v-if="exemption" ref="addItemsDialog"/);
   assert.match(storeSource, /loading\.value = true;\s+current\.value = null;/);
 });
+
+test('submits an exemption with the selected internal approval route', () => {
+  const pageSource = fs.readFileSync(new URL('../app/pages/exemptions/[uuid]/index.vue', import.meta.url), 'utf8');
+  const helperSource = fs.readFileSync(new URL('../app/composables/useExemptionHelper.js', import.meta.url), 'utf8');
+
+  assert.match(pageSource, /SINGLE_REVIEWER_SINGLE_APPROVER/);
+  assert.match(pageSource, /MULTIPLE_REVIEWERS_MULTIPLE_APPROVERS/);
+  assert.match(pageSource, /reviewer_ids: selectedReviewerIds\.value/);
+  assert.match(pageSource, /approver_ids: selectedApproverIds\.value/);
+  assert.match(helperSource, /body: \{ action, comment, \.\.\.context \}/);
+});

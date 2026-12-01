@@ -48,7 +48,47 @@
     </div>
     <Loader :loading="store.loading" />
     <dialog ref="itemDialog" class="modal"><div class="modal-box max-w-5xl"><h3 class="mb-4 text-lg font-bold">{{ editingItem ? 'Edit' : 'Add' }} exemption item</h3><ExemptionsItemForm :form="itemForm" :saving="saving" :minimum-service-delivery-standards="serviceDeliveryStandards" @submit="saveItem" @cancel="itemDialog.close()" /></div><form method="dialog" class="modal-backdrop"><button>close</button></form></dialog>
-    <dialog ref="commentDialog" class="modal"><div class="modal-box"><h3 class="text-lg font-bold">{{ format(pendingAction) }}</h3><label class="fieldset mt-3"><span class="fieldset-legend">Comment</span><textarea v-model.trim="comment" class="textarea w-full" rows="4" :required="pendingAction.includes('send_back')" /></label><div class="modal-action"><button class="btn" @click="commentDialog.close()">Cancel</button><button class="btn btn-primary" @click="confirmAction">Continue</button></div></div></dialog>
+    <dialog ref="commentDialog" class="modal">
+      <div :class="['modal-box max-h-[90vh] w-11/12 overflow-hidden p-0', isSubmission ? 'max-w-5xl' : 'max-w-xl']">
+        <header class="flex items-start gap-4 border-b border-base-200 p-6">
+          <span class="rounded-box bg-primary/10 p-3 text-primary"><Icon :name="isSubmission ? 'lucide:git-branch' : 'lucide:workflow'" class="h-6 w-6" /></span>
+          <div class="min-w-0 flex-1"><h3 class="text-xl font-semibold">{{ format(pendingAction) }}</h3><p class="mt-1 text-sm text-base-content/65">{{ isSubmission ? 'Choose the people responsible for reviewing and approving this exemption.' : 'Add a comment before recording this workflow action.' }}</p></div>
+          <button type="button" class="btn btn-circle btn-ghost btn-sm" aria-label="Close" :disabled="submittingAction" @click="closeActionDialog"><Icon name="lucide:x" /></button>
+        </header>
+        <div class="max-h-[calc(90vh-10rem)] space-y-6 overflow-y-auto p-6">
+          <template v-if="isSubmission">
+            <div v-if="loadingWorkflow" class="flex items-center justify-center gap-3 py-14 text-base-content/60"><span class="loading loading-spinner loading-md" />Loading eligible exemption reviewers and approvers…</div>
+            <template v-else>
+              <section>
+                <h4 class="font-semibold">1. Choose an approval route</h4>
+                <p class="mt-1 text-sm text-base-content/60">Review happens before approval. Every selected user must act before their stage is complete.</p>
+                <div class="mt-3 grid gap-3 lg:grid-cols-3">
+                  <label v-for="path in approvalPaths" :key="path.value" :class="['cursor-pointer rounded-box border p-4 transition', selectedPath === path.value ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-base-300 hover:border-primary/40']">
+                    <span class="flex items-start gap-3"><input v-model="selectedPath" type="radio" name="exemption-approval-path" :value="path.value" class="radio radio-primary radio-sm mt-0.5" @change="resetSelections"><span><span class="block font-medium">{{ path.label }}</span><span class="mt-1 block text-xs leading-5 text-base-content/60">{{ path.description }}</span></span></span>
+                  </label>
+                </div>
+              </section>
+              <div class="grid gap-5 lg:grid-cols-2">
+                <section class="rounded-box border border-base-300 p-4">
+                  <div class="flex items-center justify-between gap-2"><div><h4 class="font-semibold">2. Exemption reviewers</h4><p class="text-xs text-base-content/60">Users in this entity permitted to review exemptions.</p></div><span class="badge badge-primary badge-soft">{{ selectedReviewerIds.length }} selected</span></div>
+                  <div v-if="!eligibleReviewers.length" class="alert alert-warning mt-4 text-sm"><Icon name="lucide:user-x" />No eligible exemption reviewers were found.</div>
+                  <div v-else class="mt-4 max-h-60 space-y-2 overflow-y-auto pr-1"><label v-for="person in eligibleReviewers" :key="person.id" class="flex cursor-pointer items-center gap-3 rounded-field border border-base-200 p-3 hover:bg-base-200/50"><input v-model="selectedReviewerIds" type="checkbox" :value="person.id" class="checkbox checkbox-primary checkbox-sm" :disabled="reviewerDisabled(person.id)"><span class="min-w-0"><span class="block text-sm font-medium">{{ personName(person) }}</span><span class="block truncate text-xs text-base-content/55">{{ person.email }}</span></span></label></div>
+                </section>
+                <section class="rounded-box border border-base-300 p-4">
+                  <div class="flex items-center justify-between gap-2"><div><h4 class="font-semibold">3. Exemption approvers</h4><p class="text-xs text-base-content/60">Users in this entity permitted to approve exemptions.</p></div><span class="badge badge-primary badge-soft">{{ selectedApproverIds.length }} selected</span></div>
+                  <div v-if="!eligibleApprovers.length" class="alert alert-warning mt-4 text-sm"><Icon name="lucide:user-x" />No eligible exemption approvers were found.</div>
+                  <div v-else class="mt-4 max-h-60 space-y-2 overflow-y-auto pr-1"><label v-for="person in eligibleApprovers" :key="person.id" class="flex cursor-pointer items-center gap-3 rounded-field border border-base-200 p-3 hover:bg-base-200/50"><input v-model="selectedApproverIds" type="checkbox" :value="person.id" class="checkbox checkbox-primary checkbox-sm" :disabled="approverDisabled(person.id)"><span class="min-w-0"><span class="block text-sm font-medium">{{ personName(person) }}</span><span class="block truncate text-xs text-base-content/55">{{ person.email }}</span></span></label></div>
+                </section>
+              </div>
+            </template>
+          </template>
+          <label v-if="!loadingWorkflow" class="fieldset"><span class="fieldset-legend">Comment{{ pendingAction.includes('send_back') ? ' (required)' : ' (optional)' }}</span><textarea v-model.trim="comment" class="textarea textarea-bordered w-full" rows="4" :required="pendingAction.includes('send_back')" :placeholder="isSubmission ? 'Optional note for the selected reviewers.' : 'Add a note for the workflow history.'" /></label>
+          <div v-if="actionError" class="alert alert-error py-3 text-sm"><Icon name="lucide:circle-alert" /><span>{{ actionError }}</span></div>
+        </div>
+        <footer class="flex items-center justify-between gap-3 border-t border-base-200 bg-base-200/30 px-6 py-4"><p class="text-xs text-base-content/60">{{ isSubmission ? 'The exemption becomes read-only after submission.' : 'This decision is recorded in the workflow history.' }}</p><div class="flex gap-2"><button type="button" class="btn btn-ghost" :disabled="submittingAction" @click="closeActionDialog">Cancel</button><button type="button" class="btn btn-primary" :disabled="actionConfirmDisabled" @click="confirmAction"><span v-if="submittingAction" class="loading loading-spinner loading-sm" />{{ isSubmission ? 'Start approval workflow' : 'Continue' }}</button></div></footer>
+      </div>
+      <form method="dialog" class="modal-backdrop"><button :disabled="submittingAction">close</button></form>
+    </dialog>
     <dialog v-if="exemption" ref="addItemsDialog" class="modal" @cancel.prevent="closeAddItems">
       <div class="modal-box flex h-dvh max-h-dvh w-screen max-w-none flex-col rounded-none p-0">
         <header class="flex shrink-0 items-center justify-between gap-4 border-b border-base-300 bg-base-100 px-4 py-3 sm:px-6">
@@ -88,6 +128,18 @@ const formatDateTime = value => { if (!value) return 'Date unavailable'; const d
 const clonePlain = value => JSON.parse(JSON.stringify(value));
 const blankItem = () => ({ description: '', grounds: [], reference_no: '', procurementmethod_id: null, procurementgroup_id: null, sourceoffunds_id: null, unitofmeasure_id: null, quantity: 1, unit_cost: 0, expensecategory: 'MOOE', award_type: 'AWARD', quarter: null, bid_notice_publication_date: '', minimum_service_delivery_standard_id: null, comments: '' });
 const itemDialog = ref(null), commentDialog = ref(null), addItemsDialog = ref(null), saving = ref(false), editingItem = ref(null), itemForm = reactive(blankItem()), pendingAction = ref(''), comment = ref('');
+const loadingWorkflow = ref(false), submittingAction = ref(false), actionError = ref('');
+const selectedPath = ref('SINGLE_REVIEWER_SINGLE_APPROVER'), selectedReviewerIds = ref([]), selectedApproverIds = ref([]);
+const approvalPaths = [
+  { value: 'SINGLE_REVIEWER_SINGLE_APPROVER', label: 'Single review → single approval', description: 'One reviewer recommends, then one approver decides.' },
+  { value: 'MULTIPLE_REVIEWERS_SINGLE_APPROVER', label: 'Multiple reviews → single approval', description: 'Every selected reviewer recommends before one approver decides.' },
+  { value: 'MULTIPLE_REVIEWERS_MULTIPLE_APPROVERS', label: 'Multiple reviews → multiple approvals', description: 'Every selected reviewer and every selected approver must act.' },
+];
+const isSubmission = computed(() => ['submit_for_review', 'resubmit_for_review'].includes(pendingAction.value));
+const eligibleReviewers = computed(() => store.workflowContext?.eligible_reviewers ?? []);
+const eligibleApprovers = computed(() => store.workflowContext?.eligible_approvers ?? []);
+const routeSelectionValid = computed(() => { const reviewers = selectedReviewerIds.value.length; const approvers = selectedApproverIds.value.length; if (selectedPath.value === 'SINGLE_REVIEWER_SINGLE_APPROVER') return reviewers === 1 && approvers === 1; if (selectedPath.value === 'MULTIPLE_REVIEWERS_SINGLE_APPROVER') return reviewers >= 2 && approvers === 1; return reviewers >= 2 && approvers >= 2; });
+const actionConfirmDisabled = computed(() => submittingAction.value || loadingWorkflow.value || (isSubmission.value && !routeSelectionValid.value));
 const serviceDeliveryStandards = ref([]);
 const client = usePeClient();
 const openAddItems = () => addItemsDialog.value?.showModal();
@@ -96,8 +148,13 @@ const handleItemsUploaded = async () => { await store.fetchOne(route.params.uuid
 const openItem = (item = null) => { editingItem.value = item; Object.assign(itemForm, blankItem(), item ? { ...item, grounds: clonePlain(item.grounds || []) } : {}); itemDialog.value.showModal(); };
 const saveItem = async () => { saving.value = true; const payload = { ...itemForm, grounds: itemForm.grounds.map(({ exemption_type_id, justification, requested_terms }) => ({ exemption_type_id, justification, requested_terms })), bid_notice_publication_date: itemForm.bid_notice_publication_date || null }; const ok = editingItem.value ? await store.updateItem(route.params.uuid, editingItem.value.id, payload) : await store.addItem(route.params.uuid, payload); saving.value = false; if (ok) itemDialog.value.close(); };
 const removeItem = async item => { if (window.confirm(`Remove “${item.description}”?`)) await store.removeItem(route.params.uuid, item.id); };
-const runAction = action => { pendingAction.value = action; comment.value = ''; commentDialog.value.showModal(); };
-const confirmAction = async () => { if (pendingAction.value.includes('send_back') && !comment.value) return; const ok = await store.transition(route.params.uuid, pendingAction.value, comment.value || null); if (ok) commentDialog.value.close(); };
+const resetSelections = () => { selectedReviewerIds.value = []; selectedApproverIds.value = []; };
+const personName = user => [user.name, user.lastname].filter(Boolean).join(' ') || user.email;
+const reviewerDisabled = id => selectedPath.value === 'SINGLE_REVIEWER_SINGLE_APPROVER' && selectedReviewerIds.value.length >= 1 && !selectedReviewerIds.value.includes(id);
+const approverDisabled = id => selectedPath.value !== 'MULTIPLE_REVIEWERS_MULTIPLE_APPROVERS' && selectedApproverIds.value.length >= 1 && !selectedApproverIds.value.includes(id);
+const closeActionDialog = () => { if (!submittingAction.value) commentDialog.value?.close(); };
+const runAction = async (action) => { pendingAction.value = action; comment.value = ''; actionError.value = ''; resetSelections(); commentDialog.value.showModal(); if (['submit_for_review', 'resubmit_for_review'].includes(action)) { loadingWorkflow.value = true; await store.refreshWorkflow(route.params.uuid); loadingWorkflow.value = false; } };
+const confirmAction = async () => { actionError.value = ''; if (pendingAction.value.includes('send_back') && !comment.value) { actionError.value = 'A comment is required for this action.'; return; } const context = isSubmission.value ? { path_type: selectedPath.value, reviewer_ids: selectedReviewerIds.value, approver_ids: selectedApproverIds.value } : {}; submittingAction.value = true; const ok = await store.transition(route.params.uuid, pendingAction.value, comment.value || null, context); submittingAction.value = false; if (ok) closeActionDialog(); else actionError.value = 'The workflow action could not be completed. Review the error message and try again.'; };
 onMounted(async () => {
   const [, , standardsResponse] = await Promise.all([
     store.fetchOne(route.params.uuid),

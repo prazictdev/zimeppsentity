@@ -22,7 +22,7 @@ export const useExemptionHelper = () => {
     updateItem: (uuid, itemId, payload) => request(`${base}/${uuid}/items/${itemId}`, { method: 'PUT', body: payload }),
     removeItem: (uuid, itemId) => request(`${base}/${uuid}/items/${itemId}`, { method: 'DELETE' }),
     actions: uuid => request(`${base}/${uuid}/workflow/actions`),
-    transition: (uuid, action, comment = null) => request(`${base}/${uuid}/transition`, { method: 'POST', body: { action, comment } }),
+    transition: (uuid, action, comment = null, context = {}) => request(`${base}/${uuid}/transition`, { method: 'POST', body: { action, comment, ...context } }),
     transitions: uuid => request(`${base}/${uuid}/transitions`),
   };
 };
