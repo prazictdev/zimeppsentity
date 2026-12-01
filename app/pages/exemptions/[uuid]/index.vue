@@ -20,7 +20,7 @@
           </div>
           <div class="flex shrink-0 flex-wrap gap-2">
             <button v-if="editable" type="button" class="btn btn-primary" @click="openAddItems"><Icon name="lucide:plus" />Add items</button>
-            <button v-for="action in store.workflowActions" :key="actionValue(action)" type="button" class="btn btn-success" @click="runAction(actionValue(action))"><Icon name="lucide:workflow" />{{ format(actionLabel(action)) }}</button>
+            <button v-for="action in visibleWorkflowActions" :key="actionValue(action)" type="button" class="btn btn-success" @click="runAction(actionValue(action))"><Icon name="lucide:workflow" />{{ format(actionLabel(action)) }}</button>
           </div>
         </div>
       </section>
@@ -74,6 +74,10 @@ const itemCount = computed(() => exemption.value?.items?.length || 0);
 const totalValue = computed(() => (exemption.value?.items || []).reduce((sum, item) => sum + Number(item.total_cost ?? Number(item.quantity || 0) * Number(item.unit_cost || 0)), 0));
 const actionValue = action => action?.action || action;
 const actionLabel = action => action?.label || actionValue(action);
+const visibleWorkflowActions = computed(() => store.workflowActions.filter((action) => {
+  const value = actionValue(action);
+  return itemCount.value > 0 || !['submit_for_review', 'resubmit_for_review'].includes(value);
+}));
 const format = value => ({ PENDING_ADMIN_AUTHORIZATION: 'Awaiting admin handler', PENDING_MANAGER_REVIEW: 'Awaiting admin reviewer', PENDING_APPROVER_DECISION: 'Awaiting admin approver', approve: 'Submit for admin approval' }[value] || String(value || '').replaceAll('_', ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase()));
 const statusLabel = computed(() => format(exemption.value?.status));
 const statusBadge = computed(() => ({ APPROVED: 'badge-success', DRAFT: 'badge-warning', RETURNED: 'badge-error', PENDING_ADMIN_AUTHORIZATION: 'badge-info', PENDING_MANAGER_REVIEW: 'badge-info', PENDING_APPROVER_DECISION: 'badge-info' }[exemption.value?.status] || 'badge-ghost'));
