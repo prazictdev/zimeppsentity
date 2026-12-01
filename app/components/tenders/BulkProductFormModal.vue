@@ -62,11 +62,12 @@
         </div>
 
         <div class="overflow-x-auto rounded-field border border-base-300">
-          <table class="table table-sm min-w-[980px]">
+          <table class="table table-sm min-w-[1320px]">
             <thead class="bg-base-200/60">
               <tr>
                 <th class="w-12">#</th>
                 <th>Product or service description</th>
+                <th class="w-80">UNSPSC commodity</th>
                 <th class="w-36">Quantity</th>
                 <th class="w-44">Unit price</th>
                 <th class="w-40 text-right">Row total</th>
@@ -80,6 +81,54 @@
                   <td class="text-base-content/45">{{ index + 1 }}</td>
                   <td>
                     <input v-model="row.description" type="text" class="input input-sm w-full" maxlength="5000" :aria-label="`Description for row ${index + 1}`" placeholder="e.g. Laptop computer" />
+                  </td>
+                  <td class="align-top">
+                    <div v-if="row.unspsc_id" class="flex items-start gap-1 rounded-field border border-success/25 bg-success/5 px-2 py-1.5 text-xs">
+                      <div class="min-w-0 flex-1" :title="row.unspsc?.name">
+                        <strong>{{ row.unspsc?.code }}</strong>
+                        <span class="ml-1 block truncate text-base-content/60">{{ row.unspsc?.name }}</span>
+                      </div>
+                      <button type="button" class="btn btn-ghost btn-square btn-xs" :aria-label="`Clear UNSPSC for row ${index + 1}`" @click="clearRowUnspsc(row)">
+                        <Icon name="lucide:x" class="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div v-else class="space-y-1.5">
+                      <div class="flex gap-1">
+                        <input
+                          v-model.trim="row.unspscQuery"
+                          type="search"
+                          class="input input-sm min-w-0 flex-1"
+                          minlength="2"
+                          maxlength="255"
+                          :aria-label="`Search UNSPSC for row ${index + 1}`"
+                          placeholder="Code or description"
+                          @keydown.enter.prevent="searchRowUnspsc(row, 1)"
+                        />
+                        <button type="button" class="btn btn-outline btn-square btn-sm" :disabled="row.unspscSearching || row.unspscQuery.length < 2" :aria-label="`Search UNSPSC for row ${index + 1}`" @click="searchRowUnspsc(row, 1)">
+                          <span v-if="row.unspscSearching" class="loading loading-spinner loading-xs" />
+                          <Icon v-else name="lucide:search" class="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <p v-if="row.unspscError" class="text-xs text-error">{{ row.unspscError }}</p>
+                      <div v-if="row.unspscResults" class="space-y-1 rounded-field border border-base-300 bg-base-100 p-1.5">
+                        <button
+                          v-for="candidate in row.unspscResults.data"
+                          :key="candidate.id"
+                          type="button"
+                          class="block w-full rounded-field px-2 py-1.5 text-left text-xs hover:bg-base-200"
+                          @click="selectRowUnspsc(row, candidate)"
+                        >
+                          <strong>{{ candidate.code }}</strong>
+                          <span class="ml-1">{{ candidate.name }}</span>
+                        </button>
+                        <p v-if="!row.unspscResults.data.length" class="px-2 py-1 text-xs text-base-content/50">No matching commodity codes.</p>
+                        <div v-if="row.unspscResults.last_page > 1" class="flex items-center justify-between text-xs">
+                          <button type="button" class="btn btn-ghost btn-xs" :disabled="row.unspscSearching || row.unspscResults.current_page <= 1" @click="searchRowUnspsc(row, row.unspscResults.current_page - 1)">Previous</button>
+                          <span>{{ row.unspscResults.current_page }} / {{ row.unspscResults.last_page }}</span>
+                          <button type="button" class="btn btn-ghost btn-xs" :disabled="row.unspscSearching || row.unspscResults.current_page >= row.unspscResults.last_page" @click="searchRowUnspsc(row, row.unspscResults.current_page + 1)">Next</button>
+                        </div>
+                      </div>
+                    </div>
                   </td>
                   <td>
                     <input v-model.number="row.quantity" type="number" min="0.01" step="0.01" class="input input-sm w-full tabular-nums" :aria-label="`Quantity for row ${index + 1}`" />
@@ -101,7 +150,7 @@
                   </td>
                 </tr>
                 <tr v-if="row.specificationsOpen" class="bg-base-200/30">
-                  <td colspan="7" class="p-4">
+                  <td colspan="8" class="p-4">
                     <div class="rounded-field border border-base-300 bg-base-100 p-4">
                       <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
@@ -135,6 +184,7 @@
             <tfoot class="bg-base-200/40">
               <tr>
                 <th colspan="2">{{ populatedRows.length }} {{ populatedRows.length === 1 ? 'item' : 'items' }} entered</th>
+                <th />
                 <th class="tabular-nums">{{ totalQuantity }}</th>
                 <th class="text-right">Batch total</th>
                 <th class="text-right tabular-nums">{{ formatMoney(batchTotal) }}</th>
@@ -186,6 +236,12 @@ const blankSpecification = () => ({
 const blankRow = () => ({
   key: nextKey++,
   description: '',
+  unspsc_id: null,
+  unspsc: null,
+  unspscQuery: '',
+  unspscSearching: false,
+  unspscResults: null,
+  unspscError: '',
   quantity: 1,
   unit_price: 0,
   specifications: [],
@@ -201,6 +257,7 @@ const canImport = computed(() => Boolean(props.tenderUuid && props.itemId != nul
 const {
   downloadTenderItemProductTemplate,
   importTenderItemProducts,
+  searchTenderProductUnspsc,
 } = useTenderHelper()
 
 function formatMoney(value) {
@@ -213,6 +270,44 @@ function addRow() {
 
 function removeRow(index) {
   if (rows.value.length > 1) rows.value.splice(index, 1)
+}
+
+async function searchRowUnspsc(row, page = 1) {
+  if (row.unspscQuery.trim().length < 2 || !canImport.value) return
+
+  row.unspscSearching = true
+  row.unspscError = ''
+  try {
+    const { data, status, error } = await searchTenderProductUnspsc(
+      props.tenderUuid,
+      props.itemId,
+      row.unspscQuery.trim(),
+      page,
+    )
+    if (!status.value) {
+      row.unspscError = error.value?.data?.message ?? 'Could not search UNSPSC codes.'
+      return
+    }
+    row.unspscResults = data.value?.data ?? null
+  } finally {
+    row.unspscSearching = false
+  }
+}
+
+function selectRowUnspsc(row, candidate) {
+  row.unspsc_id = candidate.id
+  row.unspsc = candidate
+  row.unspscQuery = `${candidate.code} ${candidate.name}`
+  row.unspscResults = null
+  row.unspscError = ''
+}
+
+function clearRowUnspsc(row) {
+  row.unspsc_id = null
+  row.unspsc = null
+  row.unspscQuery = ''
+  row.unspscResults = null
+  row.unspscError = ''
 }
 
 function toggleSpecifications(row) {
@@ -282,6 +377,9 @@ async function uploadTemplate(event) {
     rows.value = imported.map(product => ({
       ...blankRow(),
       description: product.description ?? '',
+      unspsc_id: product.unspsc_id ?? product.unspsc?.id ?? null,
+      unspsc: product.unspsc ?? null,
+      unspscQuery: product.unspsc ? `${product.unspsc.code} ${product.unspsc.name}` : '',
       quantity: Number(product.quantity ?? 1),
       unit_price: Number(product.unit_price ?? 0),
       specifications: (product.specifications ?? []).map(specification => ({
@@ -338,6 +436,7 @@ function submit() {
 
   emit('submit', populatedRows.value.map((row, index) => ({
     description: row.description.trim(),
+    unspsc_id: row.unspsc_id,
     quantity: Number(row.quantity),
     unit_price: Number(row.unit_price),
     sort_order: index,
