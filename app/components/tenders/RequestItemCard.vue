@@ -622,6 +622,7 @@ async function onBulkProductSubmit(productsToCreate) {
       return
     }
     bulkProductModal.value?.setSubmitting?.(false)
+    bulkProductModal.value?.clearDraft?.()
     bulkProductModal.value?.close?.()
     emit('refresh')
   } finally {

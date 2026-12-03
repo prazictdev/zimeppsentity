@@ -15,6 +15,18 @@
       </header>
 
       <div class="min-h-0 flex-1 overflow-y-auto p-6">
+        <div v-if="draftRecovered" role="alert" class="alert alert-info alert-soft mb-4">
+          <Icon name="lucide:history" class="h-5 w-5 shrink-0" />
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">Recovered your locally saved products and services</p>
+            <p class="text-xs">Last saved {{ formatDraftTime(localDraftSavedAt) }}. The draft remains on this device until the batch is added successfully.</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="submitting || importing" @click="discardDraft">Discard draft</button>
+        </div>
+        <p v-else-if="localDraftSavedAt" class="mb-4 inline-flex items-center gap-1.5 text-xs text-base-content/55" role="status">
+          <Icon name="lucide:hard-drive-download" class="h-4 w-4 text-success" />
+          Saved locally {{ formatDraftTime(localDraftSavedAt) }}
+        </p>
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div class="text-sm text-base-content/60">
             <span v-if="remainingQuantity !== null">Available quantity: <strong class="text-base-content">{{ remainingQuantity }}</strong></span>
@@ -224,8 +236,13 @@ const downloadingTemplate = ref(false)
 const errorMessage = ref('')
 const importMessage = ref('')
 const spreadsheetFileInput = ref(null)
+const identity = useSanctumUser()
+const draftRecovered = ref(false)
+const localDraftSavedAt = ref(null)
+const draftReady = ref(false)
 let nextKey = 1
 let nextSpecificationKey = 1
+let draftSaveTimer = null
 
 const blankSpecification = () => ({
   key: nextSpecificationKey++,
@@ -253,6 +270,8 @@ const populatedRows = computed(() => rows.value.filter(row => row.description.tr
 const totalQuantity = computed(() => populatedRows.value.reduce((sum, row) => sum + Number(row.quantity || 0), 0))
 const batchTotal = computed(() => populatedRows.value.reduce((sum, row) => sum + rowTotal(row), 0))
 const canImport = computed(() => Boolean(props.tenderUuid && props.itemId != null))
+const currentUserId = computed(() => identity.value?.data?.user?.id ?? identity.value?.user?.id ?? identity.value?.id ?? 'anonymous')
+const draftStorageKey = computed(() => `peclient:tender-products:${currentUserId.value}:${props.tenderUuid}:${props.itemId}:v1`)
 
 const {
   downloadTenderItemProductTemplate,
@@ -262,6 +281,114 @@ const {
 
 function formatMoney(value) {
   return Number(value || 0).toLocaleString('en-ZW', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+function formatDraftTime(value) {
+  if (!value) return 'recently'
+  return new Intl.DateTimeFormat('en-ZW', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+}
+
+function hasDraftData() {
+  return rows.value.some(row => row.description.trim()
+    || row.unspsc_id
+    || Number(row.unit_price) > 0
+    || row.specifications.some(specification => specification.label.trim() || specification.value.trim()))
+}
+
+function serializableRows() {
+  return rows.value.map(row => ({
+    description: row.description,
+    unspsc_id: row.unspsc_id,
+    unspsc: row.unspsc,
+    unspscQuery: row.unspscQuery,
+    quantity: row.quantity,
+    unit_price: row.unit_price,
+    specificationsOpen: row.specificationsOpen,
+    specifications: row.specifications.map(specification => ({
+      label: specification.label,
+      value: specification.value,
+      acceptance_policy: specification.acceptance_policy,
+    })),
+  }))
+}
+
+function hydrateRow(savedRow) {
+  return {
+    ...blankRow(),
+    description: savedRow.description ?? '',
+    unspsc_id: savedRow.unspsc_id ?? null,
+    unspsc: savedRow.unspsc ?? null,
+    unspscQuery: savedRow.unspscQuery ?? '',
+    quantity: Number(savedRow.quantity ?? 1),
+    unit_price: Number(savedRow.unit_price ?? 0),
+    specificationsOpen: Boolean(savedRow.specificationsOpen),
+    specifications: (savedRow.specifications ?? []).map(specification => ({
+      ...blankSpecification(),
+      label: specification.label ?? '',
+      value: specification.value ?? '',
+      acceptance_policy: specification.acceptance_policy ?? 'EQUIVALENT_ALLOWED',
+    })),
+  }
+}
+
+function persistDraft() {
+  if (!import.meta.client || !draftReady.value) return
+
+  try {
+    if (!hasDraftData()) {
+      localStorage.removeItem(draftStorageKey.value)
+      localDraftSavedAt.value = null
+      return
+    }
+
+    const savedAt = new Date().toISOString()
+    localStorage.setItem(draftStorageKey.value, JSON.stringify({
+      version: 1,
+      user_id: currentUserId.value,
+      tender_uuid: props.tenderUuid,
+      item_id: props.itemId,
+      saved_at: savedAt,
+      rows: serializableRows(),
+    }))
+    localDraftSavedAt.value = savedAt
+  } catch {
+    // The form remains usable when browser storage is unavailable.
+  }
+}
+
+function restoreDraft() {
+  if (!import.meta.client) return false
+
+  try {
+    const raw = localStorage.getItem(draftStorageKey.value)
+    const draft = raw ? JSON.parse(raw) : null
+    if (draft?.version !== 1 || !Array.isArray(draft.rows) || !draft.rows.length) return false
+
+    rows.value = draft.rows.map(hydrateRow)
+    localDraftSavedAt.value = draft.saved_at ?? null
+    draftRecovered.value = true
+    return true
+  } catch {
+    return false
+  }
+}
+
+function clearDraft() {
+  draftReady.value = false
+  draftRecovered.value = false
+  localDraftSavedAt.value = null
+  if (!import.meta.client) return
+  try {
+    localStorage.removeItem(draftStorageKey.value)
+  } catch {
+    // The submitted server copy remains authoritative.
+  }
+}
+
+function discardDraft() {
+  clearDraft()
+  rows.value = [blankRow(), blankRow(), blankRow()]
+  nextTick(() => { draftReady.value = true })
 }
 
 function addRow() {
@@ -400,11 +527,15 @@ async function uploadTemplate(event) {
 }
 
 function open() {
-  rows.value = [blankRow(), blankRow(), blankRow()]
+  draftReady.value = false
+  draftRecovered.value = false
+  localDraftSavedAt.value = null
+  if (!restoreDraft()) rows.value = [blankRow(), blankRow(), blankRow()]
   errorMessage.value = ''
   importMessage.value = ''
   submitting.value = false
   dialog.value?.showModal()
+  nextTick(() => { draftReady.value = true })
 }
 
 function close() {
@@ -457,5 +588,13 @@ function setError(value) {
   errorMessage.value = value || ''
 }
 
-defineExpose({ open, close, setSubmitting, setError })
+watch(rows, () => {
+  if (!draftReady.value) return
+  clearTimeout(draftSaveTimer)
+  draftSaveTimer = setTimeout(persistDraft, 400)
+}, { deep: true })
+
+onBeforeUnmount(() => clearTimeout(draftSaveTimer))
+
+defineExpose({ open, close, clearDraft, setSubmitting, setError })
 </script>
