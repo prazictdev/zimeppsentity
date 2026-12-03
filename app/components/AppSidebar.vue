@@ -43,22 +43,22 @@
         </li>
 
         <template v-if="collapsed">
-          <template v-for="module in modules" :key="module.id">
+          <template v-for="module in modules" :key="module.uuid">
             <li class="menu-title mt-2 px-0 py-1"><span class="tooltip tooltip-right flex justify-center px-0" :data-tip="module.name" :title="module.name"><Icon :name="module.icon" class="h-4 w-4" /></span></li>
-            <li v-for="submodule in module.submodules" :key="submodule.id">
+            <li v-for="submodule in module.submodules" :key="submodule.uuid">
               <NuxtLink :to="submodule.url" :class="['tooltip tooltip-right justify-center rounded-lg px-0', route.path === submodule.url ? 'bg-primary font-semibold text-primary-content' : '']" :data-tip="submodule.name" :title="submodule.name" @click="$emit('close')"><Icon :name="submodule.icon" class="h-4 w-4 shrink-0" /><span class="sr-only">{{ submodule.name }}</span></NuxtLink>
             </li>
           </template>
         </template>
 
-        <li v-for="module in collapsed ? [] : modules" :key="module.id" class="mt-1">
+        <li v-for="module in collapsed ? [] : modules" :key="module.uuid" class="mt-1">
           <details open>
             <summary class="gap-2 rounded-lg font-medium">
               <Icon :name="module.icon" class="h-4 w-4 shrink-0" />
               {{ module.name }}
             </summary>
             <ul class="mt-1">
-              <li v-for="submodule in module.submodules" :key="submodule.id">
+              <li v-for="submodule in module.submodules" :key="submodule.uuid">
                 <NuxtLink
                   :to="submodule.url"
                   :class="['gap-2 rounded-lg text-sm', route.path === submodule.url ? 'bg-primary font-semibold text-primary-content' : '']"
@@ -91,78 +91,7 @@ defineEmits(['close'])
 const route = useRoute()
 const { user } = useSanctumAuth()
 const { logoutUser } = useAuthHelper()
-const { can } = useCheckPermission()
-
-const tenderManagementSubmenus = [
-  ...(can('can.access.projects') ? [{ id: 'projects', name: 'Projects', url: '/projects', icon: 'lucide:briefcase-business' }] : []),
-  { id: 'my-evaluations', name: 'My Evaluations', url: '/evaluations', icon: 'lucide:clipboard-check' },
-  { id: 'tender-awaiting-approval', name: 'Awaiting approval', url: '/tenders/awaiting-approval', icon: 'lucide:clock-3' },
-  { id: 'tender-closed', name: 'Closed tenders', url: '/tenders/closed', icon: 'lucide:lock-keyhole' },
-  { id: 'tender-opened', name: 'Opened tenders', url: '/tenders/opened', icon: 'lucide:folder-open' },
-  { id: 'tender-awards', name: 'Awards', url: '/tenders/awards', icon: 'lucide:award' },
-]
-
-const modules = computed(() => {
-  const assignedModules = user.value?.data?.modules ?? []
-
-  const configuredModules = assignedModules.map((module) => {
-    const submodules = module.submodules ?? []
-    const isTenderManagement = String(module.name ?? '').toLowerCase() === 'tender management'
-      || submodules.some((submodule) => submodule.url === '/tenders')
-
-    if (!isTenderManagement) return module
-
-    const existingUrls = new Set(submodules.map((submodule) => submodule.url))
-
-    return {
-      ...module,
-      submodules: [
-        ...submodules,
-        ...tenderManagementSubmenus.filter((submenu) => !existingUrls.has(submenu.url)),
-      ],
-    }
-  })
-
-  const configuredUrls = new Set(configuredModules.flatMap(module => (module.submodules ?? []).map(submodule => submodule.url)))
-  if (can('can.access.minimumservicedeliverystandards') && !configuredUrls.has('/minimum-service-delivery-standards')) {
-    const planningIndex = configuredModules.findIndex(module => String(module.name ?? '').toLowerCase() === 'planning')
-    const standardsMenu = { id: 'minimum-service-delivery-standards', name: 'Service standards', url: '/minimum-service-delivery-standards', icon: 'lucide:badge-check' }
-    if (planningIndex >= 0) {
-      const planning = configuredModules[planningIndex]
-      configuredModules[planningIndex] = { ...planning, submodules: [...(planning.submodules ?? []), standardsMenu] }
-    } else {
-      configuredModules.push({ id: 'planning-standards', name: 'Planning', icon: 'lucide:network', submodules: [standardsMenu] })
-    }
-  }
-  if (can('can.access.exemptions') && !configuredUrls.has('/exemptions')) {
-    configuredModules.push({
-      id: 'exemption-workflow',
-      name: 'Exemptions',
-      icon: 'lucide:badge-check',
-      submodules: [{ id: 'exemption-applications', name: 'Applications', url: '/exemptions', icon: 'lucide:file-check-2' }],
-    })
-  }
-
-  if (can('can.access.peaudits') && !configuredUrls.has('/audits')) {
-    configuredModules.push({
-      id: 'pe-audit',
-      name: 'Audit & compliance',
-      icon: 'lucide:shield-check',
-      submodules: [{ id: 'pe-audit-explorer', name: 'Procurement audit', url: '/audits', icon: 'lucide:history' }],
-    })
-  }
-
-  if (can('can.access.peusers') && !configuredUrls.has('/organisationusers')) {
-    configuredModules.push({
-      id: 'organisation-access',
-      name: 'Access administration',
-      icon: 'lucide:users-round',
-      submodules: [{ id: 'organisation-users', name: 'Organisation users', url: '/organisationusers', icon: 'lucide:user-cog' }],
-    })
-  }
-
-  return configuredModules
-})
+const modules = computed(() => user.value?.data?.modules ?? [])
 
 const imgUrl = ref('/img/nationalemblem.png')
 const showLogoImage = ref(true)
