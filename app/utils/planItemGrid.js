@@ -6,7 +6,7 @@ export function newGridRow(uuid) {
     uuid, reference_no: '', description: '', unspsc_id: null, unspsc_label: '',
     procurementgroup_id: null, procurementmethod_id: null, competition_scope: 'DOMESTIC', sourceoffunds_id: null, unitofmeasure_id: null,
     quantity: 0, unit_cost: 0, expensecategory: 'MOOE', award_type: 'AWARD', quarter: null,
-    pre_qualification: false, eoi: false, sustainable_procurement: false, affirmative_procurement: false,
+    pre_qualification: false, eoi: false, spoc: false, sustainable_procurement: false, affirmative_procurement: false,
     eoi_publication_date: '', eoi_closing_date: '',
     bid_notice_publication_date: '', lead_time_days: null, estimated_contract_negotiation_days: null,
     minimum_service_delivery_standard_id: null, comments: '',

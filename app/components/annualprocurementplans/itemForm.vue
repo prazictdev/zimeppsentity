@@ -257,10 +257,7 @@
       </select>
     </label>
 
-    <label class="fieldset md:col-span-3">
-      <span class="fieldset-legend">Comments <span class="text-xs text-base-content/50">(optional)</span></span>
-      <textarea v-model="form.comments" rows="3" maxlength="5000" class="textarea textarea-bordered w-full"></textarea>
-    </label>
+    <div class="fieldset md:col-span-3"><span class="fieldset-legend">Messages</span><ProcurementItemsCommentButton v-model="form.comments" :item-uuid="form.uuid || ''" item-type="app" :item-title="form.description" :initial-count="form.discussion_comments_count || 0" /></div>
   </div>
 </template>
 
@@ -313,6 +310,10 @@ watch(itemApplicability, applicability => {
     form.value.eoi_publication_date = null;
     form.value.eoi_closing_date = null;
   }
+}, { immediate: true });
+
+watch(() => form.value.award_type, awardType => {
+  if (awardType === 'FRAMEWORK') form.value.spoc = true;
 }, { immediate: true });
 
 const dateOnly = value => value ? String(value).slice(0, 10) : '';

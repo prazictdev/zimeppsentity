@@ -26,9 +26,10 @@
     <label class="fieldset"><span class="fieldset-legend">Unit cost</span><input v-model.number="form.unit_cost" type="number" min="0" step="0.01" class="input w-full" required /></label>
     <label class="fieldset"><span class="fieldset-legend">Expense category</span><select v-model="form.expensecategory" class="select w-full"><option>MOOE</option><option>CapEx</option></select></label>
     <label class="fieldset"><span class="fieldset-legend">Award type</span><select v-model="form.award_type" class="select w-full"><option value="AWARD">Award</option><option value="FRAMEWORK">Framework</option></select></label>
+    <label class="fieldset"><span class="fieldset-legend">SPOC</span><span class="flex min-h-10 items-center gap-2"><input type="checkbox" class="checkbox checkbox-sm" :checked="form.award_type === 'FRAMEWORK' || !!form.spoc" disabled /><span>{{ form.award_type === 'FRAMEWORK' || form.spoc ? 'Yes' : 'No' }} <span class="text-xs text-base-content/50">(automatic)</span></span></span></label>
     <label class="fieldset"><span class="fieldset-legend">Bid notice publication</span><input v-model="form.bid_notice_publication_date" type="date" class="input w-full" /></label>
     <label class="fieldset md:col-span-3"><span class="fieldset-legend">Minimum service delivery standard</span><select v-model="form.minimum_service_delivery_standard_id" class="select w-full"><option :value="null">Not applicable</option><option v-for="standard in minimumServiceDeliveryStandards" :key="standard.id" :value="standard.id">{{ standard.name }}</option></select></label>
-    <label class="fieldset md:col-span-3"><span class="fieldset-legend">Comments <span class="text-xs text-base-content/50">(optional)</span></span><textarea v-model.trim="form.comments" class="textarea w-full" rows="3" maxlength="5000" /></label>
+    <div class="fieldset md:col-span-3"><span class="fieldset-legend">Messages</span><ProcurementItemsCommentButton v-model="form.comments" :item-uuid="form.uuid || ''" item-type="exemption" :item-title="form.description" :initial-count="form.discussion_comments_count || 0" /></div>
     <div class="md:col-span-3 flex justify-end gap-2"><button type="button" class="btn" @click="$emit('cancel')">Cancel</button><button class="btn btn-primary" :disabled="saving"><span v-if="saving" class="loading loading-spinner loading-xs" /> Save item</button></div>
   </form>
 </template>
@@ -63,6 +64,9 @@ const submit = () => {
   groundsError.value = '';
   emit('submit');
 };
+watch(() => props.form.award_type, awardType => {
+  if (awardType === 'FRAMEWORK') props.form.spoc = true;
+}, { immediate: true });
 onMounted(async () => {
   loadingTypes.value = true;
   await planStore.fetchItemLookups();

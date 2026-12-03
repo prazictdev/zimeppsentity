@@ -18,8 +18,7 @@
           <ul class="steps steps-horizontal w-full text-xs sm:text-sm" aria-label="Item upload progress">
             <li :class="['step', workflowStep >= 1 ? 'step-primary' : '']">Add items &amp; details</li>
             <li :class="['step', workflowStep >= 2 ? 'step-primary' : '']">Match UNSPSC</li>
-            <li :class="['step', workflowStep >= 3 ? 'step-primary' : '']">NSPL validation</li>
-            <li :class="['step', workflowStep >= 4 ? 'step-primary' : '']">Upload to plan</li>
+            <li :class="['step', workflowStep >= 3 ? 'step-primary' : '']">Upload</li>
           </ul>
         </div>
 
@@ -60,17 +59,16 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button v-if="workflowStep === 2" class="btn btn-outline btn-sm" :disabled="submitting || matching || !ready" @click="runServerMatching(rows)"><span v-if="matching" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:sparkles" />{{ matching ? 'Matching…' : `Match ${unclassifiedRows} UNSPSC` }}</button>
-              <button v-if="workflowStep === 3" class="btn btn-outline btn-sm" :disabled="submitting || matching || !ready" @click="validateNsplReadiness"><Icon name="lucide:shield-check" />Validate NSPL readiness</button>
-              <button v-if="workflowStep === 4" class="btn btn-primary btn-sm" :disabled="submitting || !ready" @click="openUploadDialog"><Icon name="lucide:cloud-upload" />Upload {{ rows.length }} {{ rows.length === 1 ? 'item' : 'items' }}</button>
+              <button v-if="workflowStep === 3" class="btn btn-primary btn-sm" :disabled="submitting || !ready" @click="openUploadDialog"><Icon name="lucide:cloud-upload" />Upload {{ rows.length }} {{ rows.length === 1 ? 'item' : 'items' }}</button>
             </div>
           </div>
         <fieldset :disabled="submitting" :class="['mt-3 min-h-0 min-w-0 flex-1 overflow-auto rounded-xl border border-base-300', fullscreenOpen ? 'h-full' : 'max-h-[65vh]']">
           <table class="item-grid table table-sm">
-            <thead><tr><th>Row</th><th>Description *</th><th v-if="showUnspscStep">UNSPSC *</th><th>Reference</th><th v-for="column in lookupColumns" :key="column.key">{{ column.label }}</th><th>Preferred scope</th><th v-if="exemptionMode">Exemption grounds *</th><th>Quantity</th><th>Unit cost</th><th>Quarter</th><th>Expense</th><th>Award type</th><th v-for="column in dayColumns" :key="column.key">{{ column.label }}</th><th v-if="showPrequalificationColumn">Pre-qualification</th><th v-if="showEoiColumns">EOI</th><th v-for="column in flagColumns" :key="column.key">{{ column.label }}</th><th v-for="column in displayedDateColumns" :key="column.key">{{ column.label }}</th><th>Minimum service delivery standard</th><th>Comments</th></tr></thead>
+            <thead><tr><th>Row</th><th>Item summary *</th><th v-if="showUnspscStep">UNSPSC *</th><th>Reference</th><th v-for="column in lookupColumns" :key="column.key">{{ column.label }}</th><th>Scope</th><th v-if="exemptionMode">Exemption grounds *</th><th>Qty</th><th>Unit cost</th><th>Quarter</th><th>Expense</th><th>Award type</th><th>SPOC</th><th v-for="column in dayColumns" :key="column.key" :title="column.help">{{ column.label }}</th><th v-if="showPrequalificationColumn">Pre-qual.</th><th v-if="showEoiColumns">EOI</th><th v-for="column in flagColumns" :key="column.key">{{ column.label }}</th><th v-for="column in displayedDateColumns" :key="column.key">{{ column.label }}</th><th>Service standard</th><th>Messages</th></tr></thead>
             <tbody><template v-for="row in visibleRows" :key="row.uuid">
               <tr :class="['align-top', showUnspscStep && !row.unspsc_id ? 'bg-warning/10' : '']">
                 <td><span class="block mb-2">{{ rowNumber(row) }}</span><button type="button" class="btn btn-error btn-outline btn-xs btn-square" aria-label="Delete row" title="Delete row" :disabled="row._sent || submitting" @click="removeRow(row)"><Icon name="lucide:trash-2" /></button></td>
-                <td><textarea v-model="row.description" rows="2" class="textarea w-72" :disabled="row._sent" :aria-label="`Description row ${rowNumber(row)}`" maxlength="5000" /><p v-if="rowErrors[row.uuid]" class="mt-1 max-w-72 text-xs text-error">{{ rowErrors[row.uuid] }}</p><p v-if="row.import_warnings?.length" class="mt-1 max-w-72 text-xs text-warning">{{ row.import_warnings.join(' ') }}</p></td>
+                <td><textarea v-model="row.description" rows="2" class="textarea w-56" :disabled="row._sent" :aria-label="`Item summary row ${rowNumber(row)}`" maxlength="5000" /><p v-if="rowErrors[row.uuid]" class="mt-1 max-w-56 text-xs text-error">{{ rowErrors[row.uuid] }}</p><p v-if="row.import_warnings?.length" class="mt-1 max-w-56 text-xs text-warning">{{ row.import_warnings.join(' ') }}</p></td>
                 <td v-if="showUnspscStep" class="min-w-60"><div class="mb-1 max-w-64 text-xs">{{ row.unspsc_label || 'Select a commodity' }}</div><p v-if="row.imported_object_code && !row.unspsc_id" class="mb-1 text-xs text-warning">Imported code: {{ row.imported_object_code }}. Find the closest commodity from the catalogue.</p><button class="btn btn-outline btn-xs" :disabled="row._sent" @click="openSearch(row)"><Icon name="lucide:search" />Search UNSPSC</button></td>
                 <td><input v-model="row.reference_no" class="input input-sm w-36" :disabled="row._sent" aria-label="Reference" maxlength="100" /></td>
                 <td v-for="column in lookupColumns" :key="column.key"><select v-model="row[column.key]" class="select select-sm w-44" :disabled="row._sent" :aria-label="column.label"><option :value="null">Select</option><option v-for="option in store[column.list]" :key="option.id" :value="option.id">{{ option.name }}</option></select></td>
@@ -86,15 +84,16 @@
                   </select>
                   <p v-if="invalidFrameworkAward(row)" class="mt-1 text-xs text-error">Select Award for Direct Procurement.</p>
                 </td>
+                <td class="min-w-24 text-center"><input type="checkbox" class="checkbox checkbox-sm" :checked="row.award_type === 'FRAMEWORK' || !!row.spoc" disabled :aria-label="`SPOC row ${rowNumber(row)}`" /><span class="mt-1 block text-xs text-base-content/60">{{ row.award_type === 'FRAMEWORK' || row.spoc ? 'Yes' : 'No' }} (auto)</span></td>
                 <td v-for="column in dayColumns" :key="column.key"><input v-model.number="row[column.key]" type="number" min="0" :max="column.max" :disabled="row._sent" :aria-label="column.label" class="input input-sm w-36" /></td>
                 <td v-if="showPrequalificationColumn" class="min-w-32 text-center"><input v-if="planningApplicability(row).prequalificationAllowed" v-model="row.pre_qualification" type="checkbox" class="checkbox checkbox-sm" :disabled="row._sent" aria-label="Pre-qualification" /></td>
                 <td v-if="showEoiColumns" class="min-w-24 text-center"><span v-if="planningApplicability(row).eoiRequired" class="badge badge-success badge-soft badge-sm">Required</span></td>
                 <td v-for="column in flagColumns" :key="column.key" class="text-center"><input v-model="row[column.key]" type="checkbox" class="checkbox checkbox-sm" :disabled="row._sent" :aria-label="column.label" /></td>
                 <td v-for="column in displayedDateColumns" :key="column.key" class="min-w-44"><input v-if="!column.eoiOnly || row.eoi" v-model="row[column.key]" type="date" :disabled="row._sent" :aria-label="column.label" class="input input-sm w-44" /></td>
                 <td><select v-model="row.minimum_service_delivery_standard_id" class="select select-sm w-72" :disabled="row._sent" aria-label="Minimum service delivery standard"><option :value="null">Not applicable</option><option v-for="standard in serviceDeliveryStandards" :key="standard.id" :value="standard.id">{{ standard.name }}</option></select></td>
-                <td><textarea v-model="row.comments" rows="2" class="textarea w-72" :disabled="row._sent" aria-label="Optional comments" maxlength="5000" placeholder="Optional" /></td>
+                <td class="text-center"><ProcurementItemsCommentButton v-model="row.comments" :item-title="row.description" /></td>
               </tr>
-            </template><tr v-if="!visibleRows.length"><td :colspan="15 + dayColumns.length + flagColumns.length + displayedDateColumns.length + Number(showPrequalificationColumn) + Number(showEoiColumns) + Number(showUnspscStep) + Number(exemptionMode)" class="empty-grid py-16 text-base-content/50">{{ emptyGridMessage }}</td></tr></tbody>
+            </template><tr v-if="!visibleRows.length"><td :colspan="16 + dayColumns.length + flagColumns.length + displayedDateColumns.length + Number(showPrequalificationColumn) + Number(showEoiColumns) + Number(showUnspscStep) + Number(exemptionMode)" class="empty-grid py-16 text-base-content/50">{{ emptyGridMessage }}</td></tr></tbody>
           </table>
         </fieldset>
         <div class="mt-3 flex items-center justify-between gap-3"><div class="flex items-center gap-2 text-xs text-base-content/60" role="status"><span v-if="ready" class="status status-success status-xs" />{{ catalogueStatus || saveStatus || 'Preparing your draft…' }}</div><div class="flex items-center gap-2"><button class="btn btn-sm" :disabled="page <= 1 || submitting" @click="page--">Previous</button><span class="text-sm">{{ page }} / {{ lastPage }}</span><button class="btn btn-sm" :disabled="page >= lastPage || submitting" @click="page++">Next</button></div></div>
@@ -122,7 +121,7 @@
     </dialog>
     <dialog ref="uploadDialog" class="modal" @cancel="submitting ? $event.preventDefault() : closeUploadDialog()">
       <div class="modal-box max-w-lg">
-        <div class="flex items-start gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Icon name="lucide:cloud-upload" class="h-5 w-5" /></span><div><h3 class="text-lg font-bold">Upload items to {{ targetLabel }}?</h3><p class="mt-1 text-sm text-base-content/60">{{ rows.length }} {{ rows.length === 1 ? 'item has' : 'items have' }} completed details, UNSPSC matching, and NSPL readiness validation.</p></div></div>
+        <div class="flex items-start gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Icon name="lucide:cloud-upload" class="h-5 w-5" /></span><div><h3 class="text-lg font-bold">Upload items to {{ targetLabel }}?</h3><p class="mt-1 text-sm text-base-content/60">{{ rows.length }} {{ rows.length === 1 ? 'item has' : 'items have' }} completed details and UNSPSC matching.</p></div></div>
         <div class="mt-4 rounded-lg bg-base-200/60 p-3 text-sm">{{ uploadNote }}</div>
         <p v-if="errorMessage" class="mt-3 text-sm text-error" role="alert">{{ errorMessage }}</p>
         <div class="modal-action"><button class="btn" :disabled="submitting" @click="closeUploadDialog">Cancel</button><button class="btn btn-primary" :disabled="submitting" @click="upload"><span v-if="submitting" class="loading loading-spinner loading-sm" /><Icon v-else name="lucide:cloud-upload" />{{ submitting ? 'Uploading…' : 'Confirm upload' }}</button></div>
@@ -167,7 +166,7 @@ const pageTitle = computed(() => exemptionMode.value ? 'Add exemption items' : (
 const targetLabel = computed(() => exemptionMode.value ? 'exemption application' : (supplementMode.value ? 'supplement' : 'plan'));
 const uploadNote = computed(() => supplementMode.value
   ? 'Supplement items will be added to the APP after the supplement is authorized.'
-  : 'Uploaded items require the NSPL scan and UNSPSC reviewer verification before submission.');
+  : 'Uploaded items remain subject to the normal catalogue and reviewer checks before submission.');
 const currentUserId = computed(() => identity.value?.data?.user?.id ?? identity.value?.user?.id ?? identity.value?.id ?? null);
 const searchDialog = ref(null), deleteAllDialog = ref(null), addItemsDialog = ref(null), uploadDialog = ref(null), fullscreenDialog = ref(null), fullscreenGridHost = ref(null), fullscreenOpen = ref(false), rows = ref([]), rowCount = ref(10), page = ref(1), rowFilter = ref('all');
 const planningRules = ref({ prequalification: { method_codes: ['CMB'] }, eoi: { amount: 50000, currency_code: 'USD', procurement_group_code: 'CONSULTANCY', procurement_method_code: 'RFP' } });
@@ -188,16 +187,10 @@ const detailIncompleteRows = computed(() => rows.value.filter(row => {
     && Number.isInteger(Number(row.lead_time_days)) && Number(row.lead_time_days) >= 0;
   return !row.description?.trim() || !row.competition_scope || !hasDeliveryTime || !hasPricing || missingEoiDates || invalidFrameworkAward(row) || (exemptionMode.value && Boolean(groundsValidationError(row)));
 }).length);
-const nsplReadinessSignature = row => JSON.stringify([
-  row.description?.trim() || '', row.unspsc_id || null, row.quantity ?? null, row.unit_cost ?? null,
-  row.unitofmeasure_id || null, row.minimum_service_delivery_standard_id || null,
-]);
-const nsplUnvalidatedRows = computed(() => rows.value.filter(row => row._nspl_validation_signature !== nsplReadinessSignature(row)).length);
 const workflowStep = computed(() => {
   if (!rows.value.length || detailIncompleteRows.value) return 1;
   if (unclassifiedRows.value) return 2;
-  if (nsplUnvalidatedRows.value) return 3;
-  return 4;
+  return 3;
 });
 const unsavedRows = computed(() => rows.value.filter(row => !row._sent));
 const emptyGridMessage = computed(() => {
@@ -212,8 +205,8 @@ const lookupColumns = [
   { key: 'sourceoffunds_id', list: 'sourceoffunds', label: 'Source of funds' }, { key: 'unitofmeasure_id', list: 'unitofmeasures', label: 'Unit' },
 ];
 const dayColumns = [
-  { key: 'estimated_contract_negotiation_days', label: 'Contract negotiation days (est.)', max: 365 },
-  { key: 'lead_time_days', label: 'Expected delivery / completion time (days)', max: 5000 },
+  { key: 'estimated_contract_negotiation_days', label: 'Negotiation days', help: 'Estimated contract negotiation days', max: 365 },
+  { key: 'lead_time_days', label: 'Delivery days', help: 'Expected delivery or completion time in days', max: 5000 },
 ];
 const flagColumns = [
   { key: 'sustainable_procurement', label: 'Sustainable' },
@@ -242,6 +235,13 @@ const showEoiColumns = computed(() => rows.value.some(row => planningApplicabili
 const displayedDateColumns = computed(() => dateColumns.filter(column => !column.eoiOnly || showEoiColumns.value));
 function reconcilePlanningApplicability(row) {
   const applicability = planningApplicability(row);
+  if (row.award_type === 'FRAMEWORK') {
+    row.spoc = true;
+    row._spocForcedByFramework = true;
+  } else if (row._spocForcedByFramework) {
+    row.spoc = false;
+    delete row._spocForcedByFramework;
+  }
   if (!applicability.prequalificationAllowed && row.pre_qualification) row.pre_qualification = false;
   if (row.eoi !== applicability.eoiRequired) row.eoi = applicability.eoiRequired;
   if (!applicability.eoiRequired) {
@@ -391,19 +391,12 @@ async function runServerMatching(targetRows) {
     errorMessage.value = error.data?.message || error.message || 'Could not match the items against the UNSPSC catalogue.';
   } finally { matching.value = false; }
 }
-function validateNsplReadiness() {
-  if (workflowStep.value !== 3) return;
-  rows.value.forEach(row => { row._nspl_validation_signature = nsplReadinessSignature(row); });
-  notice.value = `${rows.value.length} ${rows.value.length === 1 ? 'item is' : 'items are'} ready for the official NSPL catalogue scan after upload.`;
-  errorMessage.value = '';
-  saveDraft();
-}
 function removeRow(row) { if (!row._sent && !submitting.value) { rows.value.splice(rows.value.indexOf(row), 1); page.value = Math.min(page.value, lastPage.value); saveDraft(); } }
 async function openFullscreen() { fullscreenOpen.value = true; await nextTick(); fullscreenDialog.value?.showModal(); }
 function closeFullscreen() { fullscreenDialog.value?.close(); fullscreenOpen.value = false; }
 function openAddItems() { if (ready.value && !submitting.value) addItemsDialog.value?.showModal(); }
 function closeAddItems() { addItemsDialog.value?.close(); }
-function openUploadDialog() { if (workflowStep.value === 4 && !submitting.value) { errorMessage.value = ''; uploadDialog.value?.showModal(); } }
+function openUploadDialog() { if (workflowStep.value === 3 && !submitting.value) { errorMessage.value = ''; uploadDialog.value?.showModal(); } }
 function closeUploadDialog() { if (!submitting.value) uploadDialog.value?.close(); }
 function openDeleteAll() { if (unsavedRows.value.length && !submitting.value) deleteAllDialog.value.showModal(); }
 function closeDeleteAll() { deleteAllDialog.value?.close(); }
