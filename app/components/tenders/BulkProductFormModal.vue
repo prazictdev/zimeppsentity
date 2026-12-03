@@ -1,7 +1,7 @@
 <template>
-  <dialog ref="dialog" class="modal">
-    <div class="modal-box max-w-6xl p-0">
-      <header class="flex items-start gap-4 border-b border-base-200 px-6 py-5">
+  <dialog ref="dialog" class="modal modal-top p-0">
+    <div class="modal-box flex h-dvh max-h-dvh w-screen max-w-none flex-col rounded-none p-0">
+      <header class="flex shrink-0 items-start gap-4 border-b border-base-200 px-6 py-5">
         <div class="grid h-10 w-10 shrink-0 place-items-center rounded-box bg-base-200 text-base-content/60">
           <Icon name="lucide:list-plus" class="h-5 w-5" />
         </div>
@@ -14,7 +14,7 @@
         </button>
       </header>
 
-      <div class="max-h-[65vh] overflow-y-auto p-6">
+      <div class="min-h-0 flex-1 overflow-y-auto p-6">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div class="text-sm text-base-content/60">
             <span v-if="remainingQuantity !== null">Available quantity: <strong class="text-base-content">{{ remainingQuantity }}</strong></span>
@@ -196,7 +196,7 @@
         </div>
       </div>
 
-      <footer class="modal-action m-0 border-t border-base-200 px-6 py-4">
+      <footer class="modal-action m-0 shrink-0 border-t border-base-200 px-6 py-4">
         <button type="button" class="btn" :disabled="submitting || importing" @click="close">Cancel</button>
         <button type="button" class="btn btn-primary" :disabled="submitting || importing" @click="submit">
           <span v-if="submitting" class="loading loading-spinner loading-sm" />

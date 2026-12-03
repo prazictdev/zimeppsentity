@@ -327,6 +327,13 @@
               <label v-if="errors.contracttype" class="label">
                 <span class="label-text-alt text-error">{{ errors.contracttype }}</span>
               </label>
+              <div v-if="form.contracttype === 'FRAMEWORK'" role="status" class="alert alert-info alert-soft mt-2">
+                <Icon name="lucide:landmark" class="h-5 w-5 shrink-0" />
+                <div>
+                  <p class="font-medium">SPOC administration fee: Yes</p>
+                  <p class="text-xs">Automatically required for every framework tender.</p>
+                </div>
+              </div>
             </label>
             <label class="fieldset">
               <TendersFieldLegend help-key="tendernumber" label="Tender number (optional)" />
