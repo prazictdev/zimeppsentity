@@ -1,8 +1,8 @@
 <template>
   <TendersStatusListPage
     title="Tenders awaiting approval"
-    description="Tenders submitted by your organisation that require an approver's decision."
-    status="PENDING_APPROVAL"
+    description="Tenders submitted by your organisation that are under review or awaiting approval."
+    status="AWAITING_APPROVAL"
     icon="lucide:clock-3"
   />
 </template>

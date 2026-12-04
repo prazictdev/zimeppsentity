@@ -183,12 +183,13 @@ const canNext = computed(() => (pagination.current_page ?? 1) < (pagination.last
 const statusBadgeClass = computed(() => {
   if (props.status === 'AWARDED') return 'badge-success'
   if (props.status === 'OPENED') return 'badge-info'
-  if (props.status === 'PENDING_APPROVAL') return 'badge-warning'
+  if (props.status === 'AWAITING_APPROVAL' || props.status === 'PENDING_APPROVAL') return 'badge-warning'
   return 'badge-neutral'
 })
 const statusLabel = computed(() => {
   if (props.status === 'AWAITING_OPENING') return 'Opening queue'
   if (props.status === 'AWAITING_EVALUATION') return 'Evaluation queue'
+  if (props.status === 'AWAITING_APPROVAL') return 'Approval workflow'
   return prettyStatus(props.status)
 })
 
