@@ -6,12 +6,12 @@
     </div>
 
     <template v-else>
-      <div class="grid w-full grid-cols-2 gap-2 sm:grid-cols-4 2xl:grid-cols-8" role="group" aria-label="Filter tenders by workflow stage">
+      <div class="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-9" role="group" aria-label="Filter tenders by workflow stage" :aria-busy="loadingSummary">
         <button
           v-for="option in workflowFilters"
           :key="option.value"
           type="button"
-          class="btn h-auto min-h-12 w-full justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs leading-tight"
+          class="btn h-auto min-h-12 w-full justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs leading-tight last:col-span-2 sm:last:col-span-1"
           :class="[option.color, filters.status === option.value ? 'ring-2 ring-current ring-inset' : 'btn-soft']"
           :aria-pressed="filters.status === option.value"
           @click="setStatusFilter(option.value)"
@@ -75,22 +75,6 @@
             </div>
           </div>
 
-        </div>
-      </section>
-
-      <section v-if="loadingSummary || summaryCards.length" class="space-y-3">
-        <div class="flex items-center justify-between">
-          <div><h2 class="font-semibold">Portfolio by method</h2><p class="text-xs text-base-content/50">Select a method to narrow the register.</p></div>
-          <span v-if="loadingSummary" class="loading loading-spinner loading-sm" />
-        </div>
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <button v-for="card in summaryCards.slice(0, 4)" :key="card.procurementmethod_id" type="button" class="group rounded-2xl border bg-base-100 p-4 text-left shadow-sm transition hover:border-success/40 hover:shadow-md" :class="filters.procurementmethod_id === card.procurementmethod_id ? 'border-success ring-2 ring-success/15' : 'border-base-200'" @click="toggleMethodFilter(card.procurementmethod_id)">
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0"><p class="truncate font-semibold">{{ card.name }}</p><p class="mt-1 text-xs text-base-content/50">{{ card.statuses.length }} workflow stages</p></div>
-              <span class="flex h-9 min-w-9 items-center justify-center rounded-xl bg-base-200 px-2 font-bold tabular-nums transition group-hover:bg-success group-hover:text-success-content">{{ card.total }}</span>
-            </div>
-            <div class="mt-4 h-1.5 overflow-hidden rounded-full bg-base-200"><div class="h-full rounded-full bg-success" :style="{ width: methodShare(card.total) }" /></div>
-          </button>
         </div>
       </section>
 
@@ -202,20 +186,6 @@ const listFilters = computed(() => ({ year: filters.year, page: page.value, perP
 const activeFilterCount = computed(() => [filters.procurementmethod_id, filters.app_status].filter(Boolean).length)
 const hasActiveFilters = computed(() => filters.status !== '' || filters.app_status !== '' || filters.search.trim() !== '' || filters.procurementmethod_id != null)
 
-const summaryCards = computed(() => {
-  const byMethod = {}
-  for (const row of summaryRows.value ?? []) {
-    const methodId = row.procurementmethod_id
-    if (!byMethod[methodId]) byMethod[methodId] = []
-    byMethod[methodId].push({ status: row.status, total: Number(row.total ?? 0) })
-  }
-  const ids = Array.from(new Set([...Object.keys(byMethod).map(Number), ...Object.keys(methodNameById).map(Number)]))
-  return ids.filter(Boolean).map((id) => {
-    const statuses = (byMethod[id] ?? []).sort((a, b) => b.total - a.total)
-    return { procurementmethod_id: id, name: methodNameById[id] ?? `Method #${id}`, total: statuses.reduce((sum, status) => sum + status.total, 0), statuses }
-  }).sort((a, b) => b.total - a.total)
-})
-
 const statusCounts = computed(() => {
   const counts = { '': 0 }
   for (const row of summaryRows.value ?? []) {
@@ -234,8 +204,9 @@ const workflowFilters = [
   { label: 'Pending approval', value: 'PENDING_APPROVAL', color: 'btn-warning' },
   { label: 'Awaiting publication', value: 'APPROVED', color: 'btn-primary' },
   { label: 'Published', value: 'PUBLISHED', color: 'btn-success' },
-  { label: 'Under evaluation', value: 'UNDER_EVALUATION', color: 'btn-accent' },
+  { label: 'Under evaluation', value: 'UNDER_EVALUATION', color: 'btn-warning [--color-warning:var(--color-orange-700)] [--color-warning-content:var(--color-white)]' },
   { label: 'Awarded', value: 'AWARDED', color: 'btn-secondary' },
+  { label: 'Cancelled', value: 'CANCELLED', color: 'btn-error' },
 ]
 const registerDescription = computed(() => {
   const stage = filters.status
@@ -254,6 +225,7 @@ function statusBadgeClass(status) {
   const value = String(status ?? '').toUpperCase()
   if (value === 'DRAFT') return 'bg-amber-100 text-amber-800'
   if (value.includes('PENDING')) return 'bg-sky-100 text-sky-800'
+  if (value === 'UNDER_EVALUATION') return 'bg-orange-100 text-orange-800'
   if (['APPROVED', 'ACTIVE', 'AUTHORIZED', 'PUBLISHED'].includes(value)) return 'bg-emerald-100 text-emerald-800'
   if (['AWARDED', 'CONTRACTED', 'EVALUATED'].includes(value)) return 'bg-violet-100 text-violet-800'
   if (['REJECTED', 'CANCELLED', 'SUSPENDED'].includes(value)) return 'bg-red-100 text-red-800'
@@ -272,21 +244,12 @@ function formatDate(value) {
   if (!value) return '—'
   return new Date(value).toLocaleDateString('en-ZW', { year: 'numeric', month: 'short', day: 'numeric' })
 }
-function methodShare(total) {
-  const tenderCount = statusCounts.value['']
-  const percentage = tenderCount ? (total / tenderCount) * 100 : 0
-  return `${Math.max(8, Math.min(100, percentage))}%`
-}
 function setStatusFilter(status) {
   filters.status = status
   page.value = 1
 }
 function resetFilters() {
   Object.assign(filters, { procurementmethod_id: null, status: '', app_status: '', search: '' })
-  page.value = 1
-}
-function toggleMethodFilter(methodId) {
-  filters.procurementmethod_id = filters.procurementmethod_id === methodId ? null : methodId
   page.value = 1
 }
 async function loadMethods() {
