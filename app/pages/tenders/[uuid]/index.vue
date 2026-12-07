@@ -108,12 +108,26 @@
             </li>
           </ul>
 
-          <div v-if="tender.status === 'PUBLISHED'" class="alert border border-info/25 bg-info/10 py-3 text-sm">
-            <Icon name="lucide:clock" class="h-4 w-4 shrink-0 text-info" />
-            <span>Submissions close automatically {{ tender.closing_at ? `at ${formatDateTime(tender.closing_at)}` : `at the end of ${formatDate(tender.closing_date)}` }}. No user action is required.</span>
-          </div>
+          <dl v-if="publicationMonitor?.is_open" class="stats stats-vertical w-full rounded-xl border border-info/25 bg-info/5 sm:stats-horizontal">
+            <div class="stat min-w-0 px-4 py-3">
+              <dt class="stat-title flex items-center gap-2 text-sm text-base-content/70">
+                <Icon name="lucide:clock" class="h-4 w-4 text-info" /> Submissions close in
+              </dt>
+              <dd class="stat-value mt-1 whitespace-normal text-2xl font-semibold tabular-nums" role="timer">{{ closingCountdown }}</dd>
+              <dd v-if="publicationMonitor.closes_at" class="stat-desc mt-1 text-sm">{{ formatDateTime(publicationMonitor.closes_at) }}</dd>
+            </div>
+            <div class="stat min-w-0 px-4 py-3">
+              <dt class="stat-title flex items-center gap-2 text-sm text-base-content/70">
+                <Icon name="lucide:inbox" class="h-4 w-4 text-info" /> Responses received
+              </dt>
+              <dd class="stat-value mt-1 text-2xl font-semibold tabular-nums">{{ publicationMonitor.response_count ?? '—' }}</dd>
+            </div>
+          </dl>
 
-          <div v-if="primaryActions.length" class="rounded-lg border border-base-200 bg-base-200/25 p-3"><p class="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/45">Actions for this stage</p><div class="flex flex-wrap gap-2">
+          <div v-if="primaryActions.length || publicationMonitor?.can_proceed_to_opening" class="rounded-lg border border-base-200 bg-base-200/25 p-3"><p class="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/45">Actions for this stage</p><div class="flex flex-wrap gap-2">
+            <NuxtLink v-if="publicationMonitor?.can_proceed_to_opening" :to="`/tenders/${uuid}/bid-opening`" class="btn btn-primary btn-sm">
+              <Icon name="lucide:folder-open" class="h-4 w-4" /> Proceed to Opening
+            </NuxtLink>
             <button
               v-for="action in primaryActions"
               :key="action"
@@ -581,6 +595,24 @@ const uuid = String(route.params.uuid)
 const loading = ref(true)
 const loadError = ref('')
 const tender = ref(null)
+const publicationMonitor = ref(null)
+const countdownNow = ref(Date.now())
+const closingDeadline = computed(() => {
+  const closesAt = publicationMonitor.value?.closes_at
+  return closesAt ? Date.parse(closesAt) : NaN
+})
+const closingCountdown = computed(() => {
+  if (!Number.isFinite(closingDeadline.value)) return 'No deadline set'
+
+  const seconds = Math.ceil((closingDeadline.value - countdownNow.value) / 1000)
+  if (seconds <= 0) return 'Deadline reached'
+
+  const days = Math.floor(seconds / 86400)
+  const hours = Math.floor(seconds / 3600) % 24
+  const minutes = Math.floor(seconds / 60) % 60
+  const clock = [hours, minutes, seconds % 60].map(value => String(value).padStart(2, '0')).join(':')
+  return days ? `${days}d ${clock}` : clock
+})
 const isConsultancy = computed(() => String(tender.value?.procurementgroup?.code ?? '').toUpperCase() === 'CONSULTANCY')
 const canContinueRfp = computed(() => isConsultancy.value
   && tender.value?.status === 'DRAFT'
@@ -607,6 +639,8 @@ const requestedTab = ['overview', 'eoi', 'clarifications', 'addenda', 'history',
 const activeTab = ref(requestedTab)
 
 const overviewTab = { key: 'overview', label: 'Tender information', icon: 'lucide:layout-dashboard' }
+const clarificationsTab = { key: 'clarifications', label: 'Clarifications', icon: 'lucide:messages-square' }
+const addendaTab = { key: 'addenda', label: 'Addenda', icon: 'lucide:file-pen-line' }
 const historyTab = { key: 'history', label: 'Audit history', icon: 'lucide:history' }
 const controlsTab = { key: 'controls', label: 'Procurement controls', icon: 'lucide:shield-alert' }
 const awardTab = { key: 'award', label: 'Award and standstill', icon: 'lucide:trophy' }
@@ -614,7 +648,7 @@ const detailTabs = computed(() => {
   const committee = { key: 'evaluation-committee', label: 'Evaluation committee', icon: 'lucide:users' }
   if (currentStage.value.key === 'PREPARATION') return [overviewTab, ...(isConsultancy.value ? [{ key: 'eoi', label: 'EOI workflow', icon: 'lucide:clipboard-list' }] : []), committee, historyTab, controlsTab]
   if (currentStage.value.key === 'GOVERNANCE') return [overviewTab, historyTab, controlsTab]
-  if (currentStage.value.key === 'MARKET') return [overviewTab, { key: 'clarifications', label: 'Clarifications', icon: 'lucide:messages-square' }, { key: 'addenda', label: 'Addenda', icon: 'lucide:file-pen-line' }, historyTab, controlsTab]
+  if (currentStage.value.key === 'MARKET' || publicationMonitor.value?.is_open === false) return [overviewTab, clarificationsTab, addendaTab, historyTab, controlsTab]
   if (currentStage.value.key === 'OPENING') return [committee, overviewTab, historyTab, controlsTab]
   if (currentStage.value.key === 'EVALUATION') return [...(isRfpEvaluationStage.value ? [{ key: 'evaluation', label: 'RFP evaluation', icon: 'lucide:list-checks' }] : []), committee, overviewTab, historyTab, controlsTab]
   if (currentStage.value.key === 'AWARD') return [awardTab, overviewTab, historyTab, controlsTab]
@@ -852,13 +886,15 @@ const STATUS_ORDER = [
 const STAGE_DEFINITIONS = [
   { key: 'PREPARATION', label: 'Preparation', icon: 'lucide:file-pen-line', statuses: ['DRAFT', 'METHOD_DETERMINED'], summary: 'Define the procurement method, requirements, bidding document, participation route and evaluation approach.' },
   { key: 'GOVERNANCE', label: 'Review & approval', icon: 'lucide:badge-check', statuses: ['PENDING_REVIEW', 'PENDING_APPROVAL', 'APPROVED'], summary: 'Reviewers and approvers validate the tender before it is released to the market.' },
-  { key: 'MARKET', label: 'Published tender', icon: 'lucide:megaphone', statuses: ['PUBLISHED', 'SUBMISSIONS_CLOSED'], summary: 'Manage bidder clarifications and addenda while submissions are open, then close the market stage.' },
-  { key: 'OPENING', label: 'Bid opening', icon: 'lucide:folder-open', statuses: ['OPENED'], summary: 'Confirm the opening record and ensure the evaluation committee is ready before evaluation starts.' },
+  { key: 'MARKET', label: 'Published tender', icon: 'lucide:megaphone', statuses: ['PUBLISHED'], summary: 'Manage bidder clarifications and addenda while submissions are open.' },
+  { key: 'OPENING', label: 'Bid opening', icon: 'lucide:folder-open', statuses: ['SUBMISSIONS_CLOSED', 'OPENED'], summary: 'Use the controlled opening workflow to open responses before evaluation.' },
   { key: 'EVALUATION', label: 'Evaluation', icon: 'lucide:list-checks', statuses: ['UNDER_EVALUATION'], summary: 'Evaluators assess bids, the chairperson confirms the technical shortlist, and qualified financial envelopes are opened.' },
   { key: 'AWARD', label: 'Award process', icon: 'lucide:trophy', statuses: ['EVALUATED', 'INTENTION_TO_AWARD', 'STANDSTILL', 'AWARDED'], summary: 'Complete the award recommendation, standstill period, challenges and final award decision.' },
   { key: 'CONTRACT', label: 'Contract', icon: 'lucide:file-signature', statuses: ['CONTRACTED', 'COMPLETED'], summary: 'Record the resulting contract and follow the procurement through completion.' },
 ]
-const currentStage = computed(() => STAGE_DEFINITIONS.find(stage => stage.statuses.includes(tender.value?.status)) || {
+const currentStage = computed(() => STAGE_DEFINITIONS.find(stage => stage.statuses.includes(
+  tender.value?.status === 'PUBLISHED' && publicationMonitor.value?.is_open === false ? 'SUBMISSIONS_CLOSED' : tender.value?.status,
+)) || {
   key: 'EXCEPTION', label: prettyStatus(tender.value?.status || 'Tender'), icon: 'lucide:triangle-alert', statuses: [], summary: 'Review the current tender status and available recovery or control actions.',
 })
 const currentStageNumber = computed(() => Math.max(1, STAGE_DEFINITIONS.findIndex(stage => stage.key === currentStage.value.key) + 1))
@@ -988,8 +1024,11 @@ async function loadTender() {
 async function loadActions() {
   const { data, error } = await getTenderWorkflowActions(uuid)
   if (error.value) return
-  availableActions.value = data.value?.data?.actions ?? []
-  cancellation.value = data.value?.data?.cancellation ?? null
+  const workflow = data.value?.data
+  availableActions.value = workflow?.actions ?? []
+  cancellation.value = workflow?.cancellation ?? null
+  publicationMonitor.value = workflow?.publication_monitor ?? null
+  return workflow?.status
 }
 
 async function loadTransitions() {
@@ -1065,6 +1104,40 @@ async function downloadSbd() {
 async function refresh() {
   await Promise.all([loadTender(), loadActions(), loadTransitions()])
 }
+
+const publicationPollInterval = 20_000
+let publicationTimer
+let lastPublicationPoll = 0
+let pollingPublication = false
+
+async function tickPublicationMonitor() {
+  const previousTime = countdownNow.value
+  const now = Date.now()
+  countdownNow.value = now
+
+  if (!publicationMonitor.value?.is_open || pollingPublication || submitting.value) return
+
+  const deadlineReached = previousTime < closingDeadline.value && now >= closingDeadline.value
+  if (!deadlineReached && now - lastPublicationPoll < publicationPollInterval) return
+
+  lastPublicationPoll = now
+  pollingPublication = true
+  try {
+    const status = await loadActions()
+    if (status && status !== tender.value?.status) await Promise.all([loadTender(), loadTransitions()])
+  } finally {
+    pollingPublication = false
+  }
+}
+
+watch(() => publicationMonitor.value?.is_open, (isOpen) => {
+  window.clearInterval(publicationTimer)
+  if (!isOpen) return
+
+  countdownNow.value = Date.now()
+  lastPublicationPoll = countdownNow.value
+  publicationTimer = window.setInterval(tickPublicationMonitor, 1000)
+})
 
 watch(activeTab, (tab) => {
   if (tab === 'overview' && !detailsLoaded.value && !detailsLoading.value) loadDetails()
@@ -1150,4 +1223,5 @@ onMounted(async () => {
   }
   if (activeTab.value === 'overview') loadDetails()
 })
+onBeforeUnmount(() => window.clearInterval(publicationTimer))
 </script>
