@@ -6,18 +6,20 @@
     </div>
 
     <template v-else>
-      <section class="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <button v-for="stat in statisticCards" :key="stat.status" type="button" class="card border border-green-700 bg-green-700 text-left text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md" :class="stat.status === 'AWARDED' ? 'col-span-2 lg:col-span-1' : ''" @click="setStatusFilter(stat.status)">
-          <div class="card-body gap-3 p-4 sm:p-5">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold uppercase tracking-wide text-white/80">{{ stat.label }}</span>
-              <span class="rounded-lg bg-white/15 p-2 text-white"><Icon :name="stat.icon" class="h-4 w-4" /></span>
-            </div>
-            <p class="text-3xl font-bold tabular-nums">{{ stat.value }}</p>
-            <p class="text-xs text-white/80">{{ stat.caption }}</p>
-          </div>
+      <div class="grid w-full grid-cols-2 gap-2 sm:grid-cols-4 2xl:grid-cols-8" role="group" aria-label="Filter tenders by workflow stage">
+        <button
+          v-for="option in workflowFilters"
+          :key="option.value"
+          type="button"
+          class="btn h-auto min-h-12 w-full justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs leading-tight"
+          :class="[option.color, filters.status === option.value ? 'ring-2 ring-current ring-inset' : 'btn-soft']"
+          :aria-pressed="filters.status === option.value"
+          @click="setStatusFilter(option.value)"
+        >
+          <span>{{ option.label }}</span>
+          <span class="badge badge-sm min-w-6 shrink-0 border-0 bg-base-100 px-1.5 font-semibold text-base-content tabular-nums">{{ statusCounts[option.value] ?? 0 }}</span>
         </button>
-      </section>
+      </div>
 
       <div v-if="errorMessage" class="alert alert-error border border-error/30 shadow-sm">
         <Icon name="lucide:triangle-alert" class="h-5 w-5 shrink-0" />
@@ -73,12 +75,6 @@
             </div>
           </div>
 
-          <div class="flex flex-wrap gap-2">
-            <button v-for="option in workflowFilters" :key="option.value" type="button" class="btn btn-sm rounded-full" :class="filters.status === option.value ? 'btn-neutral' : 'btn-ghost bg-base-200/60'" @click="setStatusFilter(option.value)">
-              {{ option.label }}
-              <span v-if="option.count != null" class="badge badge-sm" :class="filters.status === option.value ? 'badge-success' : 'badge-ghost'">{{ option.count }}</span>
-            </button>
-          </div>
         </div>
       </section>
 
@@ -220,37 +216,33 @@ const summaryCards = computed(() => {
   }).sort((a, b) => b.total - a.total)
 })
 
-const aggregateStats = computed(() => {
-  const stats = { total: 0, draft: 0, pending: 0, published: 0, awarded: 0 }
+const statusCounts = computed(() => {
+  const counts = { '': 0 }
   for (const row of summaryRows.value ?? []) {
     const count = Number(row.total ?? 0)
     const status = String(row.status ?? '').toUpperCase()
-    stats.total += count
-    if (status === 'DRAFT') stats.draft += count
-    if (status === 'PENDING_APPROVAL') stats.pending += count
-    if (status === 'PUBLISHED') stats.published += count
-    if (['AWARDED', 'CONTRACTED'].includes(status)) stats.awarded += count
+    counts[''] += count
+    if (status) counts[status] = (counts[status] ?? 0) + count
   }
-  return stats
+  return counts
 })
 
-const statisticCards = computed(() => [
-  { label: 'All tenders', status: '', value: aggregateStats.value.total, caption: `In ${filters.year}`, icon: 'lucide:layers-3' },
-  { label: 'Drafts', status: 'DRAFT', value: aggregateStats.value.draft, caption: 'Work in progress', icon: 'lucide:file-pen-line' },
-  { label: 'Awaiting approval', status: 'PENDING_APPROVAL', value: aggregateStats.value.pending, caption: 'Decision required', icon: 'lucide:clock-3' },
-  { label: 'Published', status: 'PUBLISHED', value: aggregateStats.value.published, caption: 'Open to the market', icon: 'lucide:radio-tower' },
-  { label: 'Awarded', status: 'AWARDED', value: aggregateStats.value.awarded, caption: 'Completed awards', icon: 'lucide:trophy' },
-])
-const workflowFilters = computed(() => [
-  { label: 'All', value: '', count: aggregateStats.value.total },
-  { label: 'Drafts', value: 'DRAFT', count: aggregateStats.value.draft },
-  { label: 'Pending review', value: 'PENDING_REVIEW' },
-  { label: 'Pending approval', value: 'PENDING_APPROVAL' },
-  { label: 'Published', value: 'PUBLISHED', count: aggregateStats.value.published },
-  { label: 'Under evaluation', value: 'UNDER_EVALUATION' },
-  { label: 'Awarded', value: 'AWARDED', count: aggregateStats.value.awarded },
-])
-const registerDescription = computed(() => `${filters.status ? formatStatus(filters.status) : 'All workflow stages'} · ${filters.year}${filters.search ? ` · Results for “${filters.search}”` : ''}`)
+const workflowFilters = [
+  { label: 'All tenders', value: '', color: 'btn-neutral' },
+  { label: 'Drafts', value: 'DRAFT', color: '' },
+  { label: 'Pending review', value: 'PENDING_REVIEW', color: 'btn-info' },
+  { label: 'Pending approval', value: 'PENDING_APPROVAL', color: 'btn-warning' },
+  { label: 'Awaiting publication', value: 'APPROVED', color: 'btn-primary' },
+  { label: 'Published', value: 'PUBLISHED', color: 'btn-success' },
+  { label: 'Under evaluation', value: 'UNDER_EVALUATION', color: 'btn-accent' },
+  { label: 'Awarded', value: 'AWARDED', color: 'btn-secondary' },
+]
+const registerDescription = computed(() => {
+  const stage = filters.status
+    ? workflowFilters.find(option => option.value === filters.status)?.label ?? formatStatus(filters.status)
+    : 'All workflow stages'
+  return `${stage} · ${filters.year}${filters.search ? ` · Results for “${filters.search}”` : ''}`
+})
 const canPrev = computed(() => (tendersPagination.current_page ?? 1) > 1)
 const canNext = computed(() => (tendersPagination.current_page ?? 1) < (tendersPagination.last_page ?? 1))
 let searchDebounce = null
@@ -281,7 +273,8 @@ function formatDate(value) {
   return new Date(value).toLocaleDateString('en-ZW', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 function methodShare(total) {
-  const percentage = aggregateStats.value.total ? (total / aggregateStats.value.total) * 100 : 0
+  const tenderCount = statusCounts.value['']
+  const percentage = tenderCount ? (total / tenderCount) * 100 : 0
   return `${Math.max(8, Math.min(100, percentage))}%`
 }
 function setStatusFilter(status) {
