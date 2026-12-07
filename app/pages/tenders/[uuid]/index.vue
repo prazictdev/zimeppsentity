@@ -367,7 +367,7 @@
             <!-- Technical eligibility -->
             <details class="collapse collapse-arrow border border-base-300 bg-base-100">
               <summary class="collapse-title flex items-center gap-2 bg-base-200/55 text-sm font-semibold">
-                Technical eligibility <span class="badge badge-sm">{{ technicalQuestions.length }}</span>
+                Technical eligibility <span v-if="detailsLoaded" class="badge badge-sm">{{ technicalRequirementCount }}</span>
               </summary>
               <div class="collapse-content">
                 <p v-if="!detailsLoading && technicalQuestions.length === 0 && technicalProducts.length === 0" class="py-2 text-sm text-base-content/50">
@@ -629,6 +629,12 @@ const documentRequirements = ref([])
 const eligibilityQuestions = ref([])
 const technicalQuestions = ref([])
 const technicalProducts = ref([])
+const technicalRequirementCount = computed(() =>
+  technicalProducts.value.reduce(
+    (count, product) => count + (product.specifications?.length ?? 0),
+    technicalQuestions.value.length,
+  ),
+)
 const technicalIsMultipleLot = ref(false)
 const sbdDetails = ref(null)
 const sbdDownloading = ref(false)
