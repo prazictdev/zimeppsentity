@@ -42,10 +42,6 @@
                 <Icon name="lucide:sliders-horizontal" class="h-4 w-4" /> Filters
                 <span v-if="activeFilterCount" class="badge badge-success badge-sm">{{ activeFilterCount }}</span>
               </button>
-              <NuxtLink to="/tenders/awaiting-approval" class="btn btn-outline h-11 px-3" title="Approval queue">
-                <Icon name="lucide:inbox" class="h-4 w-4" />
-                <span class="hidden xl:inline">Approval queue</span>
-              </NuxtLink>
               <NuxtLink v-if="canAdd" to="/tenders/new" class="btn btn-success h-11 whitespace-nowrap">
                 <Icon name="lucide:plus" class="h-4 w-4" />
                 <span class="hidden sm:inline">Create tender</span>
