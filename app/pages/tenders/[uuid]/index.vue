@@ -1,26 +1,27 @@
 <template>
-  <div class="w-full space-y-6 p-4 sm:p-6">
+  <div class="mx-auto w-full max-w-[100rem] space-y-5 p-4 sm:p-6">
     <!-- Header -->
-    <div class="card border border-base-200 bg-base-100 shadow-sm">
-      <div class="card-body gap-3 p-4 sm:p-5">
-        <div class="breadcrumbs text-sm">
+    <header class="card overflow-hidden border border-primary/20 bg-base-100 shadow-sm">
+      <div class="card-body gap-4 border-l-4 border-primary bg-linear-to-r from-primary/8 to-base-100 p-4 sm:p-6">
+        <nav class="breadcrumbs max-w-full py-0 text-xs text-base-content/70" aria-label="Breadcrumb">
           <ul>
             <li><NuxtLink to="/dashboard">Home</NuxtLink></li>
             <li><NuxtLink to="/tenders">Tenders</NuxtLink></li>
-            <li>{{ tender?.tendernumber ?? 'Detail' }}</li>
+            <li aria-current="page">Tender details</li>
           </ul>
-        </div>
+        </nav>
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-              <h1 class="truncate text-xl font-bold tracking-tight">{{ tender?.title ?? 'Tender' }}</h1>
+              <p v-if="tender?.tendernumber" class="font-mono text-xs font-semibold text-base-content/65">{{ tender.tendernumber }}</p>
               <span v-if="tender" class="badge badge-sm" :class="statusBadgeClass(tender.status)">
                 {{ prettyStatus(tender.status) }}
               </span>
             </div>
-            <p class="font-mono text-xs text-base-content/60">{{ tender?.tendernumber ?? '—' }}</p>
+            <h1 class="mt-2 break-words text-2xl font-bold tracking-tight sm:text-3xl">{{ tender?.title ?? 'Tender' }}</h1>
+            <p v-if="tender?.procurementmethod?.name" class="mt-2 text-sm text-base-content/70">{{ tender.procurementmethod.name }}</p>
           </div>
-          <div class="flex shrink-0 items-center gap-2">
+          <div class="flex shrink-0 flex-wrap items-center gap-2">
             <NuxtLink
               v-if="canContinueRfp"
               :to="`/tenders/new?draft=${uuid}`"
@@ -39,12 +40,12 @@
             </NuxtLink>
             <NuxtLink to="/tenders" class="btn btn-ghost btn-sm">
               <Icon name="lucide:arrow-left" class="h-4 w-4" />
-              Back
+              All tenders
             </NuxtLink>
           </div>
         </div>
       </div>
-    </div>
+    </header>
 
     <div v-if="loadError" class="alert alert-error border border-error/30">
       <Icon name="lucide:alert-triangle" class="h-5 w-5 shrink-0" />
@@ -80,24 +81,28 @@
       </div>
 
       <!-- Workflow panel -->
-      <div class="card border border-base-200 bg-base-100 shadow-sm">
+      <section class="card border border-base-200 bg-base-100 shadow-sm" aria-labelledby="tender-workflow-title">
         <div class="card-body gap-4 p-4 sm:p-5">
-          <div class="flex flex-col gap-4 rounded-xl border border-primary/20 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex items-start gap-3">
-              <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-content"><Icon :name="currentStage.icon" class="h-5 w-5" /></div>
-              <div><p class="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Current stage · {{ currentStageNumber }} of {{ stageTrack.length }}</p><h2 class="mt-1 text-lg font-bold">{{ currentStage.label }}</h2><p class="mt-1 max-w-3xl text-sm text-base-content/65">{{ currentStage.summary }}</p></div>
+              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon :name="currentStage.icon" class="h-5 w-5" /></div>
+              <div>
+                <p class="text-xs font-semibold text-primary">Current stage</p>
+                <h2 id="tender-workflow-title" class="text-lg font-bold">{{ currentStage.label }}</h2>
+                <p class="mt-1 max-w-2xl text-sm text-base-content/70">{{ currentStage.summary }}</p>
+              </div>
             </div>
-            <span class="badge badge-primary badge-outline shrink-0">{{ prettyStatus(tender.status) }}</span>
           </div>
 
           <!-- Stage tracker -->
-          <ul class="steps steps-vertical w-full text-sm sm:steps-horizontal">
+          <ul class="steps steps-horizontal w-full overflow-x-auto rounded-xl bg-base-200/55 py-2 text-xs" aria-label="Tender lifecycle">
             <li
               v-for="stage in stageTrack"
               :key="stage.key"
-              class="step"
+              class="step min-w-24 px-1"
               :class="stage.reached || stage.current ? 'step-primary' : ''"
               :data-content="stage.completed ? '✓' : stage.current ? currentStageNumber : ''"
+              :aria-current="stage.current ? 'step' : undefined"
             >
               {{ stage.label }}
             </li>
@@ -126,23 +131,25 @@
             No lifecycle actions are available to you at this stage.
           </p>
         </div>
-      </div>
+      </section>
 
-      <div><p class="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-base-content/45">{{ currentStage.label }} workspace</p><div role="tablist" :aria-label="`${currentStage.label} workspace`" class="tabs tabs-box overflow-x-auto bg-base-200/60 p-1">
-        <button
-          v-for="tab in detailTabs"
-          :key="tab.key"
-          type="button"
-          role="tab"
-          class="tab gap-2 whitespace-nowrap"
-          :class="activeTab === tab.key ? 'tab-active' : ''"
-          :aria-selected="activeTab === tab.key"
-          @click="activeTab = tab.key"
-        >
-          <Icon :name="tab.icon" class="h-4 w-4" />
-          {{ tab.label }}
-        </button>
-      </div></div>
+      <div class="overflow-x-auto rounded-xl border border-base-200 bg-base-100 px-1">
+        <div role="tablist" aria-label="Tender workspace" class="tabs tabs-border w-max min-w-full flex-nowrap">
+          <button
+            v-for="tab in detailTabs"
+            :key="tab.key"
+            type="button"
+            role="tab"
+            class="tab h-11 gap-2 whitespace-nowrap px-4"
+            :class="activeTab === tab.key ? 'tab-active font-semibold text-primary' : ''"
+            :aria-selected="activeTab === tab.key"
+            @click="activeTab = tab.key"
+          >
+            <Icon :name="tab.icon" class="h-4 w-4" />
+            {{ tab.label }}
+          </button>
+        </div>
+      </div>
 
       <TendersLcsCommitteePanel
         v-if="activeTab === 'evaluation-committee' && isLcs"
@@ -184,19 +191,6 @@
         @updated="refresh"
       />
 
-      <!-- Overview -->
-      <div v-if="activeTab === 'overview'" class="card border border-base-200 bg-base-100 shadow-sm">
-        <div class="card-body gap-4 p-4 sm:p-5">
-          <h2 class="text-sm font-semibold">Overview</h2>
-          <dl class="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
-            <div v-for="field in overviewFields" :key="field.label">
-              <dt class="text-xs uppercase tracking-wide text-base-content/40">{{ field.label }}</dt>
-              <dd class="text-sm">{{ field.value }}</dd>
-            </div>
-          </dl>
-        </div>
-      </div>
-
       <!-- Invited suppliers for invitation-only procurement methods -->
       <div v-if="activeTab === 'overview' && invitationMode" class="card border border-warning/30 bg-base-100 shadow-sm">
         <div class="card-body gap-4 p-4 sm:p-5">
@@ -236,177 +230,185 @@
         </div>
       </div>
 
-      <!-- Description -->
-      <div v-if="activeTab === 'overview' && tender.description" class="card border border-base-200 bg-base-100 shadow-sm">
-        <div class="card-body gap-2 p-4 sm:p-5">
-          <h2 class="text-sm font-semibold">Description</h2>
-          <p class="whitespace-pre-line text-sm text-base-content/80">{{ tender.description }}</p>
-        </div>
-      </div>
+      <div v-if="activeTab === 'overview'" class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,22rem)]">
+        <section class="card min-w-0 border border-base-200 bg-base-100 shadow-sm" aria-labelledby="tender-content-title" :aria-busy="detailsLoading">
+          <div class="card-body gap-4 p-4 sm:p-5">
+            <header class="flex flex-wrap items-center justify-between gap-3 border-b border-base-200 pb-4">
+              <div class="flex items-center gap-3">
+                <span class="rounded-xl bg-primary/10 p-2.5 text-primary"><Icon name="lucide:files" class="block h-5 w-5" /></span>
+                <h2 id="tender-content-title" class="text-lg font-bold">Tender content</h2>
+                <span v-if="detailsLoading" class="loading loading-spinner loading-xs" aria-label="Loading tender content" />
+              </div>
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                :disabled="detailsLoading || sbdDownloading || (!sbdHasPdf && !canGenerateSbd)"
+                @click="downloadSbd"
+              >
+                <span v-if="sbdDownloading" class="loading loading-spinner loading-xs" />
+                <Icon v-else :name="sbdHasPdf ? 'lucide:download' : 'lucide:file-plus-2'" class="h-4 w-4" />
+                {{ sbdHasPdf ? 'Download bidding document' : canGenerateSbd ? 'Generate and download' : 'Bidding document pending' }}
+              </button>
+              <p v-if="sbdError" class="w-full text-sm text-error" role="alert">{{ sbdError }}</p>
+            </header>
 
-      <!-- Full tender content (read-only, for reviewers/approvers) -->
-      <div v-if="activeTab === 'overview'" class="card border border-base-200 bg-base-100 shadow-sm">
-        <div class="card-body gap-3 p-4 sm:p-5">
-          <div class="flex items-center gap-2">
-            <Icon name="lucide:file-text" class="h-4 w-4 text-base-content/60" />
-            <h2 class="text-sm font-semibold">Tender content</h2>
-            <span v-if="detailsLoading" class="loading loading-spinner loading-xs ml-1" />
-          </div>
-
-          <!-- Items -->
-          <div class="collapse collapse-arrow border border-base-200 bg-base-100">
-            <input type="checkbox" checked />
-            <div class="collapse-title flex items-center justify-between pr-12 text-sm font-medium">
-              <span>Items &amp; products ({{ items.length }})</span>
-              <span class="font-mono text-xs text-base-content/60">Total: {{ formatMoney(itemsTotal) }}</span>
-            </div>
-            <div class="collapse-content">
-              <p v-if="!detailsLoading && items.length === 0" class="py-2 text-sm text-base-content/50">
-                No items have been added.
-              </p>
-              <div v-for="item in items" :key="item.id" class="mb-3 rounded-lg border border-base-200 p-3">
-                <div class="flex flex-wrap items-start justify-between gap-2">
-                  <div class="min-w-0">
-                    <p class="text-sm font-semibold">{{ item.description }}</p>
-                    <div class="mt-1 flex flex-wrap gap-4 text-xs text-base-content/70">
-                      <template v-if="!isAppTenderItem(item)">
-                        <span>Qty: <strong class="font-mono">{{ item.quantity }}</strong></span>
-                        <span>Unit: <strong class="font-mono">{{ formatMoney(item.unit_price) }}</strong></span>
-                      </template>
-                      <span>{{ isAppTenderItem(item) ? 'Budget consumed' : 'Total' }}: <strong class="font-mono">{{ formatMoney(item.total) }}</strong></span>
+            <!-- Items -->
+            <details class="collapse collapse-arrow border border-base-300 bg-base-100" open>
+              <summary class="collapse-title flex flex-wrap items-center justify-between gap-2 bg-base-200/55 pr-12 text-sm font-semibold">
+                <span class="flex items-center gap-2">Items &amp; products <span class="badge badge-sm">{{ items.length }}</span></span>
+                <span class="text-xs font-medium text-base-content/70">Total <strong class="font-mono text-base-content">{{ formatMoney(itemsTotal) }}</strong></span>
+              </summary>
+              <div class="collapse-content space-y-4">
+                <p v-if="!detailsLoading && items.length === 0" class="py-2 text-sm text-base-content/50">
+                  No items have been added.
+                </p>
+                <article v-for="item in items" :key="item.id" class="overflow-hidden rounded-xl border border-base-300 first:mt-4">
+                  <div class="flex flex-wrap items-start justify-between gap-3 px-4 pt-4">
+                    <div class="min-w-0">
+                      <h3 class="text-base font-semibold">{{ item.description }}</h3>
+                      <div class="mt-1 flex flex-wrap gap-4 text-xs text-base-content/70">
+                        <template v-if="!isAppTenderItem(item)">
+                          <span>Qty: <strong class="font-mono">{{ item.quantity }}</strong></span>
+                          <span>Unit: <strong class="font-mono">{{ formatMoney(item.unit_price) }}</strong></span>
+                        </template>
+                        <span>{{ isAppTenderItem(item) ? 'Budget consumed' : 'Total' }}: <strong class="font-mono">{{ formatMoney(item.total) }}</strong></span>
+                      </div>
                     </div>
-                  </div>
-                  <span class="badge badge-ghost badge-sm">
-                    {{ tenderItemSourceLabel(item) }}
-                  </span>
-                </div>
-
-                <div class="mt-2 flex flex-wrap items-center gap-1 text-xs">
-                  <span class="text-base-content/60">Required supplier categories:</span>
-                  <span v-if="!item.supplier_categories?.length" class="text-base-content/50">Open to all</span>
-                  <template v-else>
-                    <span v-for="category in item.supplier_categories" :key="category.id" class="badge badge-outline badge-sm">
-                      {{ category.code }} · {{ category.name }}
+                    <span class="badge badge-ghost badge-sm">
+                      {{ tenderItemSourceLabel(item) }}
                     </span>
-                  </template>
-                </div>
-
-                <div v-if="item.products?.length" class="mt-3 space-y-2">
-                  <div
-                    v-for="product in item.products"
-                    :key="product.id"
-                    class="rounded border border-base-200 bg-base-200/20 p-2"
-                  >
-                    <p class="text-sm font-medium">
-                      {{ product.description }}
-                      <span class="ml-1 font-mono text-xs text-base-content/50">× {{ product.quantity }}</span>
-                    </p>
-                    <table v-if="product.specifications?.length" class="table table-xs mt-1 w-full">
-                      <tbody>
-                        <tr v-for="spec in product.specifications" :key="spec.id">
-                          <td class="w-1/3 font-medium text-base-content/70">{{ spec.label }}</td>
-                          <td>{{ spec.value || '—' }}</td>
-                        </tr>
-                      </tbody>
-                    </table>
                   </div>
-                </div>
-                <p v-else class="mt-2 text-xs text-base-content/40">No products defined.</p>
-              </div>
-            </div>
-          </div>
 
-          <!-- Document requirements -->
-          <div class="collapse collapse-arrow border border-base-200 bg-base-100">
-            <input type="checkbox" />
-            <div class="collapse-title text-sm font-medium">
-              Document requirements ({{ documentRequirements.length }})
-            </div>
-            <div class="collapse-content">
-              <p v-if="!detailsLoading && documentRequirements.length === 0" class="py-2 text-sm text-base-content/50">
-                No document requirements set.
-              </p>
-              <ul class="space-y-2">
-                <li
-                  v-for="row in documentRequirements"
-                  :key="row.id ?? (row.tender_document ?? row.tenderDocument)?.uuid"
-                  class="flex flex-wrap items-center gap-2 rounded border border-base-200 p-2 text-sm"
-                >
-                  <span class="font-medium">{{ (row.tender_document ?? row.tenderDocument)?.name ?? '—' }}</span>
-                  <span
-                    class="badge badge-sm"
-                    :class="(row.tender_document ?? row.tenderDocument)?.type === 'REQUEST' ? 'badge-warning' : 'badge-info'"
-                  >
-                    {{ (row.tender_document ?? row.tenderDocument)?.type ?? '—' }}
-                  </span>
-                  <span v-if="row.original_filename" class="text-xs text-success">
-                    ✓ {{ row.original_filename }}
-                  </span>
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <!-- Eligibility questions -->
-          <div class="collapse collapse-arrow border border-base-200 bg-base-100">
-            <input type="checkbox" />
-            <div class="collapse-title text-sm font-medium">
-              Eligibility questions ({{ eligibilityQuestions.length }})
-            </div>
-            <div class="collapse-content">
-              <p v-if="!detailsLoading && eligibilityQuestions.length === 0" class="py-2 text-sm text-base-content/50">
-                No commercial eligibility questions.
-              </p>
-              <div v-if="eligibilityQuestionGroups.length" class="space-y-3">
-                <section v-for="group in eligibilityQuestionGroups" :key="group.key" class="overflow-hidden rounded-xl border border-base-200">
-                  <div class="flex items-center justify-between gap-3 border-b border-base-200 bg-base-200/50 px-4 py-3"><h4 class="font-semibold">{{ group.title }}</h4><span class="badge badge-ghost badge-sm">{{ group.questions.length }} question{{ group.questions.length === 1 ? '' : 's' }}</span></div>
-                  <ol class="list-decimal space-y-2 p-4 pl-9"><li v-for="q in group.questions" :key="q.id" class="text-sm"><span>{{ q.question }}</span><span class="ml-2 badge badge-ghost badge-xs">{{ prettyType(q.response_type) }}</span></li></ol>
-                </section>
-              </div>
-            </div>
-          </div>
-
-          <!-- Technical eligibility -->
-          <div class="collapse collapse-arrow border border-base-200 bg-base-100">
-            <input type="checkbox" />
-            <div class="collapse-title text-sm font-medium">
-              Technical eligibility ({{ technicalQuestions.length }})
-            </div>
-            <div class="collapse-content">
-              <p v-if="!detailsLoading && technicalQuestions.length === 0 && technicalProducts.length === 0" class="py-2 text-sm text-base-content/50">
-                No technical eligibility questions.
-              </p>
-              <div v-if="technicalLegacyGroups.length" class="mb-3 space-y-3">
-                <section v-for="group in technicalLegacyGroups" :key="group.key" class="overflow-hidden rounded-xl border border-base-200"><div class="border-b border-base-200 bg-base-200/50 px-4 py-3 font-semibold">{{ group.title }}</div><ol class="list-decimal space-y-2 p-4 pl-9"><li v-for="q in group.questions" :key="q.id" class="text-sm">{{ q.question }}<span class="ml-2 badge badge-ghost badge-xs">{{ prettyType(q.response_type) }}</span></li></ol></section>
-              </div>
-              <div v-if="technicalProducts.length" class="space-y-4">
-                <article v-for="product in technicalProducts" :key="product.id" class="overflow-hidden rounded-xl border border-primary/25">
-                  <div class="flex flex-wrap items-center gap-2 border-b border-primary/20 bg-primary/5 px-4 py-3"><span v-if="technicalIsMultipleLot" class="badge badge-primary badge-sm">Lot {{ product.lot_number }}</span><div><h4 class="font-bold">{{ product.description }}</h4><p class="text-xs text-base-content/55">{{ product.lot_description }}</p></div></div>
-                  <div class="space-y-3 p-4">
-                    <section class="overflow-hidden rounded-lg border border-primary/20"><div class="flex items-center gap-2 border-b border-primary/15 bg-primary/5 px-3 py-2"><Icon name="lucide:settings-2" class="h-4 w-4 text-primary" /><h5 class="text-sm font-semibold">1. Product specifications</h5></div><div v-if="product.specifications?.length" class="overflow-x-auto"><table class="table table-sm"><thead><tr><th>Specification</th><th>Requirement</th><th>Acceptance</th></tr></thead><tbody><tr v-for="specification in product.specifications" :key="specification.id"><td class="font-medium">{{ specification.label }}</td><td>{{ specification.value || '—' }}</td><td><span class="badge badge-ghost badge-sm">{{ specification.acceptance_policy === 'MANDATORY' ? 'EXACT MATCH' : 'Minimum to SPEC' }}</span></td></tr></tbody></table></div><p v-else class="p-4 text-sm text-base-content/50">No product specifications.</p></section>
-                    <section v-for="(group, groupIndex) in technicalGroupsForProduct(product)" :key="group.key" class="overflow-hidden rounded-lg border border-base-200"><div class="flex items-center justify-between border-b border-base-200 bg-base-200/50 px-3 py-2"><h5 class="text-sm font-semibold">{{ groupIndex + 2 }}. {{ group.title }}</h5><span class="badge badge-ghost badge-xs">{{ group.questions.length }}</span></div><ol class="list-decimal space-y-2 p-3 pl-8"><li v-for="q in group.questions" :key="q.id" class="text-sm">{{ q.question }}<span class="ml-2 badge badge-ghost badge-xs">{{ prettyType(q.response_type) }}</span></li></ol></section>
-                    <p v-if="!technicalGroupsForProduct(product).length" class="rounded-lg border border-dashed border-base-300 p-4 text-center text-sm text-base-content/50">No additional eligibility groups.</p>
+                  <div class="flex flex-wrap items-center gap-2 px-4 py-3 text-xs">
+                    <span class="font-medium text-base-content/70">Supplier categories</span>
+                    <span v-if="!item.supplier_categories?.length" class="text-base-content/50">Open to all</span>
+                    <template v-else>
+                      <span v-for="category in item.supplier_categories" :key="category.id" class="badge badge-info badge-soft h-auto max-w-full px-2 py-1 text-left">
+                        {{ category.code }} · {{ category.name }}
+                      </span>
+                    </template>
                   </div>
+
+                  <table v-if="item.products?.length" class="table table-sm border-t border-base-200">
+                    <thead class="bg-base-200/60 text-base-content/70">
+                      <tr><th scope="col" class="pl-4">Product</th><th scope="col" class="w-24 pr-4 text-right">Quantity</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="product in item.products" :key="product.id">
+                        <td class="py-3 pl-4">
+                          <p class="font-medium">{{ product.description }}</p>
+                          <details v-if="product.specifications?.length" class="mt-1.5">
+                            <summary class="w-fit cursor-pointer text-xs font-medium text-primary">Specifications ({{ product.specifications.length }})</summary>
+                            <dl class="mt-2 space-y-2 rounded-lg bg-base-200/55 p-3 text-xs">
+                              <div v-for="spec in product.specifications" :key="spec.id" class="grid gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                                <dt class="break-words font-semibold">{{ spec.label }}</dt>
+                                <dd class="whitespace-pre-line break-words">{{ spec.value || '—' }}</dd>
+                              </div>
+                            </dl>
+                          </details>
+                        </td>
+                        <td class="pr-4 text-right align-top font-mono tabular-nums">{{ product.quantity }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <p v-else class="border-t border-base-200 px-4 py-3 text-xs text-base-content/60">No products defined.</p>
                 </article>
               </div>
-            </div>
-          </div>
+            </details>
 
-          <!-- Bidding document -->
-          <div class="flex flex-wrap items-center gap-3 pt-1">
-            <button
-              type="button"
-              class="btn btn-outline btn-sm"
-              :disabled="sbdDownloading || (!sbdHasPdf && !canGenerateSbd)"
-              @click="downloadSbd"
-            >
-              <span v-if="sbdDownloading" class="loading loading-spinner loading-xs" />
-              <Icon v-else :name="sbdHasPdf ? 'lucide:download' : 'lucide:file-plus-2'" class="h-4 w-4" />
-              {{ sbdHasPdf ? 'Download bidding document (SBD)' : canGenerateSbd ? 'Generate & download bidding document' : 'Bidding document pending generation' }}
-            </button>
-            <span v-if="sbdError" class="text-xs text-error">{{ sbdError }}</span>
+            <!-- Document requirements -->
+            <details class="collapse collapse-arrow border border-base-300 bg-base-100">
+              <summary class="collapse-title flex items-center gap-2 bg-base-200/55 text-sm font-semibold">
+                Document requirements <span class="badge badge-sm">{{ documentRequirements.length }}</span>
+              </summary>
+              <div class="collapse-content">
+                <p v-if="!detailsLoading && documentRequirements.length === 0" class="py-2 text-sm text-base-content/50">
+                  No document requirements set.
+                </p>
+                <ul class="space-y-2">
+                  <li
+                    v-for="row in documentRequirements"
+                    :key="row.id ?? (row.tender_document ?? row.tenderDocument)?.uuid"
+                    class="flex flex-wrap items-center gap-2 rounded border border-base-200 p-2 text-sm"
+                  >
+                    <span class="font-medium">{{ (row.tender_document ?? row.tenderDocument)?.name ?? '—' }}</span>
+                    <span
+                      class="badge badge-sm"
+                      :class="(row.tender_document ?? row.tenderDocument)?.type === 'REQUEST' ? 'badge-warning' : 'badge-info'"
+                    >
+                      {{ (row.tender_document ?? row.tenderDocument)?.type ?? '—' }}
+                    </span>
+                    <span v-if="row.original_filename" class="text-xs text-success">
+                      ✓ {{ row.original_filename }}
+                    </span>
+                  </li>
+                </ul>
+              </div>
+            </details>
+
+            <!-- Eligibility questions -->
+            <details class="collapse collapse-arrow border border-base-300 bg-base-100">
+              <summary class="collapse-title flex items-center gap-2 bg-base-200/55 text-sm font-semibold">
+                Eligibility questions <span class="badge badge-sm">{{ eligibilityQuestions.length }}</span>
+              </summary>
+              <div class="collapse-content">
+                <p v-if="!detailsLoading && eligibilityQuestions.length === 0" class="py-2 text-sm text-base-content/50">
+                  No commercial eligibility questions.
+                </p>
+                <div v-if="eligibilityQuestionGroups.length" class="space-y-3">
+                  <section v-for="group in eligibilityQuestionGroups" :key="group.key" class="overflow-hidden rounded-xl border border-base-200">
+                    <div class="flex items-center justify-between gap-3 border-b border-base-200 bg-base-200/50 px-4 py-3"><h4 class="font-semibold">{{ group.title }}</h4><span class="badge badge-ghost badge-sm">{{ group.questions.length }} question{{ group.questions.length === 1 ? '' : 's' }}</span></div>
+                    <ol class="list-decimal space-y-2 p-4 pl-9"><li v-for="q in group.questions" :key="q.id" class="text-sm"><span>{{ q.question }}</span><span class="ml-2 badge badge-ghost badge-xs">{{ prettyType(q.response_type) }}</span></li></ol>
+                  </section>
+                </div>
+              </div>
+            </details>
+
+            <!-- Technical eligibility -->
+            <details class="collapse collapse-arrow border border-base-300 bg-base-100">
+              <summary class="collapse-title flex items-center gap-2 bg-base-200/55 text-sm font-semibold">
+                Technical eligibility <span class="badge badge-sm">{{ technicalQuestions.length }}</span>
+              </summary>
+              <div class="collapse-content">
+                <p v-if="!detailsLoading && technicalQuestions.length === 0 && technicalProducts.length === 0" class="py-2 text-sm text-base-content/50">
+                  No technical eligibility questions.
+                </p>
+                <div v-if="technicalLegacyGroups.length" class="mb-3 space-y-3">
+                  <section v-for="group in technicalLegacyGroups" :key="group.key" class="overflow-hidden rounded-xl border border-base-200"><div class="border-b border-base-200 bg-base-200/50 px-4 py-3 font-semibold">{{ group.title }}</div><ol class="list-decimal space-y-2 p-4 pl-9"><li v-for="q in group.questions" :key="q.id" class="text-sm">{{ q.question }}<span class="ml-2 badge badge-ghost badge-xs">{{ prettyType(q.response_type) }}</span></li></ol></section>
+                </div>
+                <div v-if="technicalProducts.length" class="space-y-4">
+                  <article v-for="product in technicalProducts" :key="product.id" class="overflow-hidden rounded-xl border border-primary/25">
+                    <div class="flex flex-wrap items-center gap-2 border-b border-primary/20 bg-primary/5 px-4 py-3"><span v-if="technicalIsMultipleLot" class="badge badge-primary badge-sm">Lot {{ product.lot_number }}</span><div><h4 class="font-bold">{{ product.description }}</h4><p class="text-xs text-base-content/55">{{ product.lot_description }}</p></div></div>
+                    <div class="space-y-3 p-4">
+                      <section class="overflow-hidden rounded-lg border border-primary/20"><div class="flex items-center gap-2 border-b border-primary/15 bg-primary/5 px-3 py-2"><Icon name="lucide:settings-2" class="h-4 w-4 text-primary" /><h5 class="text-sm font-semibold">1. Product specifications</h5></div><div v-if="product.specifications?.length" class="overflow-x-auto"><table class="table table-sm"><thead><tr><th>Specification</th><th>Requirement</th><th>Acceptance</th></tr></thead><tbody><tr v-for="specification in product.specifications" :key="specification.id"><td class="font-medium">{{ specification.label }}</td><td>{{ specification.value || '—' }}</td><td><span class="badge badge-ghost badge-sm">{{ specification.acceptance_policy === 'MANDATORY' ? 'EXACT MATCH' : 'Minimum to SPEC' }}</span></td></tr></tbody></table></div><p v-else class="p-4 text-sm text-base-content/50">No product specifications.</p></section>
+                      <section v-for="(group, groupIndex) in technicalGroupsForProduct(product)" :key="group.key" class="overflow-hidden rounded-lg border border-base-200"><div class="flex items-center justify-between border-b border-base-200 bg-base-200/50 px-3 py-2"><h5 class="text-sm font-semibold">{{ groupIndex + 2 }}. {{ group.title }}</h5><span class="badge badge-ghost badge-xs">{{ group.questions.length }}</span></div><ol class="list-decimal space-y-2 p-3 pl-8"><li v-for="q in group.questions" :key="q.id" class="text-sm">{{ q.question }}<span class="ml-2 badge badge-ghost badge-xs">{{ prettyType(q.response_type) }}</span></li></ol></section>
+                      <p v-if="!technicalGroupsForProduct(product).length" class="rounded-lg border border-dashed border-base-300 p-4 text-center text-sm text-base-content/50">No additional eligibility groups.</p>
+                    </div>
+                  </article>
+                </div>
+              </div>
+            </details>
           </div>
-        </div>
+        </section>
+
+        <aside class="card min-w-0 border border-base-200 bg-base-100 shadow-sm" aria-labelledby="tender-overview-title">
+          <div class="card-body gap-4 p-4 sm:p-5">
+            <div class="flex items-center gap-3">
+              <span class="rounded-xl bg-base-200 p-2.5 text-base-content/70"><Icon name="lucide:clipboard-list" class="block h-5 w-5" /></span>
+              <h2 id="tender-overview-title" class="text-lg font-bold">Overview</h2>
+            </div>
+            <div v-if="tender.description" class="rounded-xl bg-base-200/55 p-3">
+              <h3 class="text-sm font-semibold">Description</h3>
+              <p class="mt-1 whitespace-pre-line break-words text-sm text-base-content/80">{{ tender.description }}</p>
+            </div>
+            <dl class="grid grid-cols-1 gap-x-5 sm:grid-cols-2 xl:grid-cols-1">
+              <div v-for="field in overviewFields" :key="field.label" class="border-b border-base-200 py-2.5 last:border-b-0">
+                <dt class="text-xs font-medium text-base-content/65">{{ field.label }}</dt>
+                <dd class="mt-0.5 break-words text-sm font-medium">{{ field.value }}</dd>
+              </div>
+            </dl>
+          </div>
+        </aside>
       </div>
 
       <!-- Addenda (only once the tender is live) -->
