@@ -108,6 +108,23 @@
             </li>
           </ul>
 
+          <dl v-if="openingRecord" class="stats stats-vertical w-full rounded-xl border border-success/25 bg-success/5 sm:stats-horizontal">
+            <div class="stat min-w-0 px-4 py-3">
+              <dt class="stat-title flex items-center gap-2 text-sm text-base-content/70">
+                <Icon name="lucide:user-check" class="h-4 w-4 text-success" /> Opened by
+              </dt>
+              <dd class="stat-value mt-1 whitespace-normal text-lg font-semibold">{{ openerName }}</dd>
+              <dd v-if="openingRecord.opener?.email" class="stat-desc mt-1 text-sm">{{ openingRecord.opener.email }}</dd>
+            </div>
+            <div class="stat min-w-0 px-4 py-3">
+              <dt class="stat-title flex items-center gap-2 text-sm text-base-content/70">
+                <Icon name="lucide:calendar-clock" class="h-4 w-4 text-success" /> Opening time
+              </dt>
+              <dd class="stat-value mt-1 whitespace-normal text-lg font-semibold">{{ formatDateTime(openingRecord.opened_at) }}</dd>
+              <dd class="stat-desc mt-1 text-sm">{{ openingRecord.submission_count }} response{{ openingRecord.submission_count === 1 ? '' : 's' }} opened</dd>
+            </div>
+          </dl>
+
           <dl v-if="publicationMonitor?.is_open" class="stats stats-vertical w-full rounded-xl border border-info/25 bg-info/5 sm:stats-horizontal">
             <div class="stat min-w-0 px-4 py-3">
               <dt class="stat-title flex items-center gap-2 text-sm text-base-content/70">
@@ -571,7 +588,7 @@
 definePageMeta({ layout: 'default', sanctum: { authOnly: true } })
 useHead({ title: 'Tender' })
 
-const { canEdit, guardPage } = useCheckPermission('tenders')
+const { can, canEdit, guardPage } = useCheckPermission('tenders')
 const {
   getTender,
   getTenderWorkflowActions,
@@ -625,6 +642,9 @@ const isRfq = computed(() => {
   return identity.includes('RFQ') || identity.includes('REQUEST FOR QUOT')
 })
 const isLcs = computed(() => !isRfq.value && ['LCS', 'LEAST_COST_SELECTION'].includes(String(tender.value?.bidevaluationmethod?.code || tender.value?.evaluationcriterion?.code || '').toUpperCase()))
+const openingRecord = computed(() => tender.value?.bid_opening_record ?? null)
+const openerName = computed(() => userName(openingRecord.value?.opener))
+const canEvaluate = computed(() => can('can.evaluate.petenders'))
 const isRfpEvaluationStage = computed(() => isConsultancy.value
   && String(tender.value?.procurementmethod?.code || '').toUpperCase() === 'RFP'
   && tender.value?.status === 'UNDER_EVALUATION')
@@ -632,7 +652,9 @@ const availableActions = ref([])
 const cancellation = ref(null)
 const destructiveActionNames = ['suspend', 'request_cancellation', 'approve_cancellation']
 const hiddenStageActions = ['complete_evaluation']
-const primaryActions = computed(() => availableActions.value.filter(action => !destructiveActionNames.includes(action) && !hiddenStageActions.includes(action)))
+const primaryActions = computed(() => availableActions.value.filter(action => !destructiveActionNames.includes(action)
+  && !hiddenStageActions.includes(action)
+  && (action !== 'start_evaluation' || canEvaluate.value)))
 const destructiveActions = computed(() => availableActions.value.filter(action => destructiveActionNames.includes(action)))
 const transitions = ref([])
 const requestedTab = ['overview', 'eoi', 'clarifications', 'addenda', 'history', 'controls', 'evaluation-committee', 'evaluation', 'award'].includes(String(route.query.tab)) ? String(route.query.tab) : ''
@@ -795,7 +817,7 @@ const actionMeta = {
     prompt: 'Record the public bid opening and its minutes before evaluation begins.',
   },
   start_evaluation: {
-    label: 'Start evaluation',
+    label: 'Proceed for evaluation',
     icon: 'lucide:clipboard-list',
     btnClass: 'btn-primary',
     commentRequired: false,
