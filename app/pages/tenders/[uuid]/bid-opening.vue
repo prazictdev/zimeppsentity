@@ -2,10 +2,10 @@
   <div class="w-full space-y-6 p-4 sm:p-6">
     <header class="card border border-base-200 bg-base-100 shadow-sm">
       <div class="card-body gap-3 p-4 sm:p-5">
-        <div class="breadcrumbs text-sm"><ul><li><NuxtLink to="/dashboard">Home</NuxtLink></li><li><NuxtLink to="/tenders/closed">Closed tenders</NuxtLink></li><li>Bid opening</li></ul></div>
+        <div class="breadcrumbs text-sm"><ul><li><NuxtLink to="/dashboard">Home</NuxtLink></li><li><NuxtLink to="/tenders">Tenders</NuxtLink></li><li>Bid opening</li></ul></div>
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div><h1 class="text-xl font-bold">{{ isEoiOpening ? 'Controlled EOI opening' : isConsultancySelection ? 'Controlled consultancy proposal opening' : 'Controlled bid opening' }}</h1><p class="text-sm text-base-content/60">Open sealed responses when the submission period has closed.</p></div>
-          <NuxtLink to="/tenders/closed" class="btn btn-ghost btn-sm"><Icon name="lucide:arrow-left" class="h-4 w-4" /> Closed tenders</NuxtLink>
+          <NuxtLink to="/tenders" class="btn btn-ghost btn-sm"><Icon name="lucide:arrow-left" class="h-4 w-4" /> Tenders</NuxtLink>
         </div>
       </div>
     </header>
