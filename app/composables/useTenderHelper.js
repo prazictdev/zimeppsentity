@@ -1232,24 +1232,6 @@ export const useTenderHelper = () => {
     }
   }
 
-  const addTenderBidOpeningTeamMember = async (uuid, userId) => {
-    try {
-      const data = await client(`/api/v1/me/tenders/${uuid}/bid-opening/team`, { method: 'POST', body: { user_id: userId } })
-      return { data: ref(data), status: ref(true), error: ref(null) }
-    } catch (err) {
-      return { data: ref(null), status: ref(false), error: ref(err) }
-    }
-  }
-
-  const removeTenderBidOpeningTeamMember = async (uuid, memberUuid) => {
-    try {
-      const data = await client(`/api/v1/me/tenders/${uuid}/bid-opening/team/${memberUuid}`, { method: 'DELETE' })
-      return { data: ref(data), status: ref(true), error: ref(null) }
-    } catch (err) {
-      return { data: ref(null), status: ref(false), error: ref(err) }
-    }
-  }
-
   const decryptTenderBids = async (uuid) => {
     try {
       const data = await client(`/api/v1/me/tenders/${uuid}/bid-opening/decrypt`, { method: 'POST' })
@@ -1499,8 +1481,6 @@ export const useTenderHelper = () => {
     reviewRfqEvaluation,
     approveRfqEvaluation,
     getTenderBidOpening,
-    addTenderBidOpeningTeamMember,
-    removeTenderBidOpeningTeamMember,
     decryptTenderBids,
     decryptTenderFinancialBids,
     saveTenderFinancialEnvelopeDispositions,

@@ -4,7 +4,7 @@
       <div class="card-body gap-3 p-4 sm:p-5">
         <div class="breadcrumbs text-sm"><ul><li><NuxtLink to="/dashboard">Home</NuxtLink></li><li><NuxtLink to="/tenders/closed">Closed tenders</NuxtLink></li><li>Bid opening</li></ul></div>
         <div class="flex flex-wrap items-start justify-between gap-3">
-          <div><h1 class="text-xl font-bold">{{ isEoiOpening ? 'Controlled EOI opening' : isConsultancySelection ? 'Controlled consultancy proposal opening' : 'Controlled bid opening' }}</h1><p class="text-sm text-base-content/60">Appoint the opening team before response totals or decryption become available.</p></div>
+          <div><h1 class="text-xl font-bold">{{ isEoiOpening ? 'Controlled EOI opening' : isConsultancySelection ? 'Controlled consultancy proposal opening' : 'Controlled bid opening' }}</h1><p class="text-sm text-base-content/60">Open sealed responses when the submission period has closed.</p></div>
           <NuxtLink to="/tenders/closed" class="btn btn-ghost btn-sm"><Icon name="lucide:arrow-left" class="h-4 w-4" /> Closed tenders</NuxtLink>
         </div>
       </div>
@@ -16,56 +16,26 @@
     <template v-else-if="tender && process">
       <ul class="steps w-full text-xs sm:text-sm">
         <li class="step step-success">{{ isEoiOpening ? 'EOI closed' : 'Tender closed' }}</li>
-        <li class="step" :class="process.team_ready ? 'step-success' : ''">Opening team</li>
-        <li class="step" :class="process.team_ready ? 'step-success' : ''">Responses disclosed</li>
-        <li class="step" :class="process.opened ? 'step-success' : ''">Decrypt & report</li>
+        <li class="step" :class="process.authorized_to_decrypt || process.opened ? 'step-success' : ''">Ready for opening</li>
+        <li class="step" :class="process.opened ? 'step-success' : ''">Opened & reported</li>
       </ul>
 
       <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <main class="space-y-6">
           <section class="card border border-base-200 bg-base-100 shadow-sm">
-            <div class="card-body gap-4 p-4 sm:p-5">
-              <div class="flex items-start justify-between gap-3">
-                <div><h2 class="font-semibold">Bid-opening team</h2><p class="text-sm text-base-content/55">A minimum of {{ process.minimum_team_size }} users associated with {{ customerName }} are required.</p></div>
-                <span class="badge" :class="process.team_ready ? 'badge-success' : 'badge-warning'">{{ process.team.length }} / {{ process.minimum_team_size }}</span>
-              </div>
-
-              <div v-if="actionMessage" class="alert py-2" :class="actionOk ? 'alert-success' : 'alert-error'">{{ actionMessage }}</div>
-              <div class="overflow-x-auto rounded-lg border border-base-200">
-                <table class="table table-sm"><thead><tr><th>Member</th><th>Email</th><th>Appointed</th><th /></tr></thead>
-                  <tbody>
-                    <tr v-for="member in process.team" :key="member.uuid">
-                      <td>{{ fullName(member.user) }}</td><td>{{ member.user?.email }}</td><td>{{ formatDate(member.appointed_at) }}</td>
-                      <td class="text-right"><button v-if="!process.opened" class="btn btn-ghost btn-xs text-error" :disabled="saving" @click="removeMember(member)"><Icon name="lucide:trash-2" /></button></td>
-                    </tr>
-                    <tr v-if="!process.team.length"><td colspan="4" class="py-8 text-center text-base-content/45">No opening-team users appointed.</td></tr>
-                  </tbody>
-                </table>
-              </div>
-
-              <form v-if="!process.opened" class="flex flex-col gap-2 sm:flex-row" @submit.prevent="addMember">
-                <select v-model.number="selectedUserId" class="select select-bordered flex-1" required>
-                  <option :value="null" disabled>Select a user from {{ customerName }}</option>
-                  <option v-for="user in availableUsers" :key="user.id" :value="user.id">{{ fullName(user) }} — {{ user.email }}</option>
-                </select>
-                <button class="btn btn-outline" :disabled="saving || !selectedUserId"><span v-if="saving" class="loading loading-spinner loading-sm" /><Icon v-else name="lucide:user-plus" class="h-4 w-4" /> Appoint user</button>
-              </form>
-            </div>
-          </section>
-
-          <section v-if="process.team_ready" class="card border border-base-200 bg-base-100 shadow-sm">
             <div class="card-body gap-5 p-4 sm:p-5">
-              <div class="flex items-center justify-between gap-3"><div><h2 class="font-semibold">Responses received</h2><p class="text-sm text-base-content/55">{{ process.opened ? 'Count recorded when the sealed responses were opened.' : 'The count is disclosed only after the opening team is complete.' }}</p></div><div class="text-3xl font-bold tabular-nums">{{ process.response_count }}</div></div>
-              <div v-if="!process.opened && process.response_count === 0" class="alert alert-info"><Icon name="lucide:inbox" class="h-5 w-5" />No suppliers submitted a response. Decryption is not available.</div>
-              <div v-else-if="!process.opened && !process.authorized_to_decrypt" class="alert alert-error">
+              <div v-if="actionMessage" class="alert py-2" :class="actionOk ? 'alert-success' : 'alert-error'">{{ actionMessage }}</div>
+              <div class="flex items-center justify-between gap-3"><div><h2 class="font-semibold">Responses received</h2><p class="text-sm text-base-content/55">{{ process.opened ? 'Recorded when the sealed responses were opened.' : 'Available for controlled opening.' }}</p></div><div class="text-3xl font-bold tabular-nums">{{ process.response_count ?? '—' }}</div></div>
+              <div v-if="!process.opened && !process.authorized_to_decrypt" class="alert alert-error">
                 <Icon name="lucide:shield-alert" class="h-5 w-5" />
-                You require the {{ process.required_decrypt_permission }} permission to decrypt these {{ isEoiOpening ? 'EOI' : 'tender' }} responses.
+                You do not have permission to open tenders.
               </div>
+              <div v-else-if="!process.opened && process.response_count === 0" class="alert alert-info"><Icon name="lucide:inbox" class="h-5 w-5" />No suppliers submitted a response. Opening is not available.</div>
               <div v-else-if="!process.opened" class="rounded-lg border border-warning/30 bg-warning/5 p-4">
-                <h3 class="font-semibold">Decrypt sealed responses</h3>
-                <p class="mt-1 text-sm text-base-content/65">{{ isEoiOpening ? 'This action decrypts every sealed EOI submission, creates the non-ranked opening record, and sends it to all participating firms and opening-team members.' : stagedOpening ? 'This action decrypts technical envelopes only. Financial ciphertext and sealed keys remain untouched until technical consensus is locked.' : 'This irreversible action decrypts every active submission, creates the non-ranked opening report, and sends it to all participating bidders and opening-team members.' }}</p>
-                <label class="mt-4 flex cursor-pointer items-start gap-3"><input v-model="confirmed" type="checkbox" class="checkbox checkbox-warning"><span class="text-sm">I confirm the opening team is present and authorises this controlled opening.</span></label>
-                <button class="btn btn-warning mt-4" :disabled="!confirmed || decrypting || !process.can_decrypt" @click="decryptBids"><span v-if="decrypting" class="loading loading-spinner loading-sm" /><Icon v-else name="lucide:unlock-keyhole" class="h-4 w-4" /> Decrypt {{ isEoiOpening ? 'EOI' : 'tender' }} responses</button>
+                <h3 class="font-semibold">Open sealed responses</h3>
+                <p class="mt-1 text-sm text-base-content/65">{{ isEoiOpening ? 'This action opens every sealed EOI submission and creates the non-ranked opening record.' : stagedOpening ? 'This action opens technical envelopes only. Financial envelopes remain sealed until technical consensus is locked.' : 'This irreversible action opens every active submission and creates the non-ranked opening report.' }}</p>
+                <label class="mt-4 flex cursor-pointer items-start gap-3"><input v-model="confirmed" type="checkbox" class="checkbox checkbox-warning"><span class="text-sm">I confirm that I am authorised to open these responses.</span></label>
+                <button class="btn btn-warning mt-4" :disabled="!confirmed || decrypting || !process.can_decrypt" @click="decryptBids"><span v-if="decrypting" class="loading loading-spinner loading-sm" /><Icon v-else name="lucide:unlock-keyhole" class="h-4 w-4" /> Open {{ isEoiOpening ? 'EOI' : 'tender' }}</button>
               </div>
             </div>
           </section>
@@ -95,7 +65,7 @@
 
           <section v-if="process.report" class="card border border-success/30 bg-base-100 shadow-sm">
             <div class="card-body gap-4 p-4 sm:p-5">
-              <div class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="font-semibold">{{ isEoiOpening ? 'EOI opening report' : isConsultancySelection ? 'Consultancy proposal-opening report' : 'Bid-opening report' }}</h2><p class="text-sm text-success">Distributed to participating bidders and the bid-opening team.</p></div><NuxtLink v-if="isEoiOpening" :to="`/tenders/${uuid}?tab=eoi`" class="btn btn-primary btn-sm"><Icon name="lucide:list-checks" class="h-4 w-4" />Continue to EOI evaluation</NuxtLink><NuxtLink v-else-if="process.evaluation_workflow === 'RFQ'" :to="`/evaluations/${uuid}`" class="btn btn-primary btn-sm"><Icon name="lucide:list-checks" class="h-4 w-4" />Open RFQ evaluation</NuxtLink><NuxtLink v-else-if="process.evaluation_method?.code === 'LCS'" :to="`/evaluations/least-cost-selection/${uuid}`" class="btn btn-primary btn-sm"><Icon name="lucide:list-checks" class="h-4 w-4" />Start least-cost evaluation</NuxtLink><NuxtLink v-else-if="isConsultancySelection" :to="`/tenders/${uuid}?tab=evaluation-committee`" class="btn btn-primary btn-sm"><Icon name="lucide:users" class="h-4 w-4" />Continue to consultancy evaluation</NuxtLink></div>
+              <div class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="font-semibold">{{ isEoiOpening ? 'EOI opening report' : isConsultancySelection ? 'Consultancy proposal-opening report' : 'Bid-opening report' }}</h2><p class="text-sm text-success">Distributed to participating bidders and the authorised tender opener.</p></div><NuxtLink v-if="isEoiOpening" :to="`/tenders/${uuid}?tab=eoi`" class="btn btn-primary btn-sm"><Icon name="lucide:list-checks" class="h-4 w-4" />Continue to EOI evaluation</NuxtLink><NuxtLink v-else-if="process.evaluation_workflow === 'RFQ'" :to="`/evaluations/${uuid}`" class="btn btn-primary btn-sm"><Icon name="lucide:list-checks" class="h-4 w-4" />Open RFQ evaluation</NuxtLink><NuxtLink v-else-if="process.evaluation_method?.code === 'LCS'" :to="`/evaluations/least-cost-selection/${uuid}`" class="btn btn-primary btn-sm"><Icon name="lucide:list-checks" class="h-4 w-4" />Start least-cost evaluation</NuxtLink><NuxtLink v-else-if="isConsultancySelection" :to="`/tenders/${uuid}?tab=evaluation-committee`" class="btn btn-primary btn-sm"><Icon name="lucide:users" class="h-4 w-4" />Continue to consultancy evaluation</NuxtLink></div>
               <div class="alert border border-info/25 bg-info/5 text-sm">{{ isConsultancySelection ? 'The technical proposals were opened without disclosing or evaluating the sealed financial proposals. This report does not score or rank consultants.' : process.report.notice }}</div>
               <div v-if="isConsultancySelection" class="overflow-x-auto rounded-lg border border-base-200">
                 <table class="table table-sm w-full">
@@ -154,17 +124,14 @@
 <script setup>
 definePageMeta({ layout: 'default', sanctum: { authOnly: true } })
 useHead({ title: 'Controlled bid opening' })
-const { guardPage } = useCheckPermission('tenders')
-const { getTender, getTenderBidOpening, addTenderBidOpeningTeamMember, removeTenderBidOpeningTeamMember, decryptTenderBids, decryptTenderFinancialBids, saveTenderFinancialEnvelopeDispositions } = useTenderHelper()
+const { guardPage } = useCheckPermission('petenders')
+const { getTender, getTenderBidOpening, decryptTenderBids, decryptTenderFinancialBids, saveTenderFinancialEnvelopeDispositions } = useTenderHelper()
 const route = useRoute(); const uuid = String(route.params.uuid)
 const sanctumClient = usePeClient()
-const loading = ref(true); const saving = ref(false); const decrypting = ref(false); const financialDecrypting = ref(false); const tender = ref(null); const process = ref(null)
+const loading = ref(true); const decrypting = ref(false); const financialDecrypting = ref(false); const tender = ref(null); const process = ref(null)
 const deviationDownloading = ref(null)
 const savingDispositions = ref(false); const financialDispositions = reactive({})
-const errorMessage = ref(''); const actionMessage = ref(''); const actionOk = ref(true); const selectedUserId = ref(null); const confirmed = ref(false)
-const availableUsers = computed(() => { const ids = new Set((process.value?.team ?? []).map(m => Number(m.user_id))); return (process.value?.eligible_users ?? []).filter(u => !ids.has(Number(u.id))) })
-const customerName = computed(() => process.value?.customer?.name || 'this tender customer')
-const fullName = user => [user?.name, user?.lastname].filter(Boolean).join(' ') || '—'
+const errorMessage = ref(''); const actionMessage = ref(''); const actionOk = ref(true); const confirmed = ref(false)
 const formatDate = value => value ? new Date(value).toLocaleString('en-ZW') : '—'
 const formatAmount = value => value == null || value === '' ? '—' : new Intl.NumberFormat('en-ZW', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value))
 const policyLabel = value => value === 'MANDATORY' ? 'EXACT MATCH' : 'Minimum to SPEC'
@@ -174,10 +141,8 @@ const isConsultancySelection = stagedOpening
 const isEoiOpening = computed(() => process.value?.opening_phase === 'EOI')
 async function downloadDeviationDocument(row) { deviationDownloading.value = row.specification_uuid; try { const response = await sanctumClient(`/api/v1/me/tenders/${uuid}/bid-opening/versions/${row.version_uuid}/documents/${row.specification_uuid}`); if (response?.data?.url) window.open(response.data.url, '_blank', 'noopener') } finally { deviationDownloading.value = null } }
 async function load() { loading.value = true; errorMessage.value = ''; try { const [a, b] = await Promise.all([getTender(uuid), getTenderBidOpening(uuid)]); if (a.error.value || b.error.value) { errorMessage.value = a.error.value?.data?.message || b.error.value?.data?.message || 'Could not load bid opening.'; return } tender.value = a.data.value?.data; process.value = b.data.value?.data; for (const item of process.value?.financial_envelopes || []) financialDispositions[item.supplier_bid_id] = item.disposition === 'RETURN_PENDING' ? 'RETAINED' : item.disposition || 'RETAINED' } finally { loading.value = false } }
-async function addMember() { if (!selectedUserId.value) return; saving.value = true; const r = await addTenderBidOpeningTeamMember(uuid, selectedUserId.value); actionOk.value = r.status.value; actionMessage.value = r.status.value ? 'Opening-team user appointed.' : r.error.value?.data?.message || 'Could not appoint user.'; if (r.status.value) { selectedUserId.value = null; await load() } saving.value = false }
-async function removeMember(member) { saving.value = true; const r = await removeTenderBidOpeningTeamMember(uuid, member.uuid); actionOk.value = r.status.value; actionMessage.value = r.status.value ? 'Opening-team user removed.' : r.error.value?.data?.message || 'Could not remove user.'; if (r.status.value) await load(); saving.value = false }
 async function decryptBids() { decrypting.value = true; actionMessage.value = ''; const r = await decryptTenderBids(uuid); actionOk.value = r.status.value; actionMessage.value = r.status.value ? 'Responses decrypted and report distributed.' : r.error.value?.data?.message || 'Decryption failed.'; if (r.status.value) await load(); decrypting.value = false }
 async function decryptFinancialBids() { financialDecrypting.value = true; actionMessage.value = ''; const r = await decryptTenderFinancialBids(uuid); actionOk.value = r.status.value; actionMessage.value = r.status.value ? 'Qualified financial envelopes opened.' : r.error.value?.data?.message || 'Financial opening failed.'; if (r.status.value) await load(); financialDecrypting.value = false }
 async function saveDispositions() { savingDispositions.value = true; actionMessage.value = ''; const responses = (process.value?.financial_envelopes || []).map(item => ({ supplier_bid_id: item.supplier_bid_id, outcome: financialDispositions[item.supplier_bid_id] })); const r = await saveTenderFinancialEnvelopeDispositions(uuid, responses); actionOk.value = r.status.value; actionMessage.value = r.status.value ? 'Financial-envelope dispositions recorded.' : r.error.value?.data?.message || 'Disposition recording failed.'; if (r.status.value) await load(); savingDispositions.value = false }
-onMounted(async () => { await guardPage('can.access.tenders', 'You do not have permission to view tenders.'); await load() })
+onMounted(async () => { await guardPage('can.access.petenders', 'You do not have permission to view tenders.'); await load() })
 </script>

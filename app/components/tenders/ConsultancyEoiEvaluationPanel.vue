@@ -22,7 +22,7 @@
       <div class="rounded-xl border border-dashed border-base-300 p-6 text-center">
         <Icon :name="eoiOpeningComplete ? 'lucide:users-round' : 'lucide:lock-keyhole'" class="mx-auto h-8 w-8 text-base-content/35" />
         <p class="mt-3 font-medium">{{ eoiOpeningComplete ? 'The EOI responses have been opened and are ready for committee evaluation.' : 'The sealed EOI responses must go through controlled bid opening.' }}</p>
-        <p class="mt-1 text-sm text-base-content/55">{{ eoiOpeningComplete ? 'Initialize a controlled workspace before appointing evaluators.' : 'Appoint the bid-opening team, disclose the response count, then decrypt and issue the non-ranked opening report.' }}</p>
+        <p class="mt-1 text-sm text-base-content/55">{{ eoiOpeningComplete ? 'Initialize a controlled workspace before appointing evaluators.' : 'An authorised Tender Opener must open the responses and issue the non-ranked opening report first.' }}</p>
         <NuxtLink v-if="!eoiOpeningComplete" :to="`/tenders/${tenderUuid}/bid-opening`" class="btn btn-warning btn-sm mt-4"><Icon name="lucide:unlock-keyhole" /> Open EOI responses</NuxtLink>
         <button v-else-if="!workspace" type="button" class="btn btn-primary btn-sm mt-4" :disabled="saving" @click="initializeEvaluation">
           <span v-if="saving" class="loading loading-spinner loading-xs" />
