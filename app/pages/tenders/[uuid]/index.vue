@@ -108,6 +108,17 @@
             </li>
           </ul>
 
+          <div v-if="currentStage.key === 'EVALUATION'" class="flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Icon name="lucide:list-checks" class="h-5 w-5" />
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs font-semibold uppercase tracking-wide text-base-content/50">Evaluation method</p>
+              <p class="mt-0.5 font-semibold">{{ evaluationMethodName }}</p>
+              <p v-if="evaluationMethodCode" class="text-xs text-base-content/60">{{ evaluationMethodCode }}</p>
+            </div>
+          </div>
+
           <dl v-if="openingRecord" class="stats stats-vertical w-full rounded-xl border border-success/25 bg-success/5 sm:stats-horizontal">
             <div class="stat min-w-0 px-4 py-3">
               <dt class="stat-title flex items-center gap-2 text-sm text-base-content/70">
@@ -642,6 +653,8 @@ const isRfq = computed(() => {
   return identity.includes('RFQ') || identity.includes('REQUEST FOR QUOT')
 })
 const isLcs = computed(() => !isRfq.value && ['LCS', 'LEAST_COST_SELECTION'].includes(String(tender.value?.bidevaluationmethod?.code || tender.value?.evaluationcriterion?.code || '').toUpperCase()))
+const evaluationMethodName = computed(() => tender.value?.bidevaluationmethod?.name || tender.value?.evaluationcriterion?.name || 'Not specified')
+const evaluationMethodCode = computed(() => tender.value?.bidevaluationmethod?.code || tender.value?.evaluationcriterion?.code || '')
 const openingRecord = computed(() => tender.value?.bid_opening_record ?? null)
 const openerName = computed(() => userName(openingRecord.value?.opener))
 const canEvaluate = computed(() => can('can.evaluate.petenders'))
@@ -668,11 +681,11 @@ const controlsTab = { key: 'controls', label: 'Procurement controls', icon: 'luc
 const awardTab = { key: 'award', label: 'Award and standstill', icon: 'lucide:trophy' }
 const detailTabs = computed(() => {
   const committee = { key: 'evaluation-committee', label: 'Evaluation committee', icon: 'lucide:users' }
-  if (currentStage.value.key === 'PREPARATION') return [overviewTab, ...(isConsultancy.value ? [{ key: 'eoi', label: 'EOI workflow', icon: 'lucide:clipboard-list' }] : []), committee, historyTab, controlsTab]
+  if (currentStage.value.key === 'PREPARATION') return [overviewTab, ...(isConsultancy.value ? [{ key: 'eoi', label: 'EOI workflow', icon: 'lucide:clipboard-list' }] : []), historyTab, controlsTab]
   if (currentStage.value.key === 'GOVERNANCE') return [overviewTab, historyTab, controlsTab]
   if (currentStage.value.key === 'MARKET' || publicationMonitor.value?.is_open === false) return [overviewTab, clarificationsTab, addendaTab, historyTab, controlsTab]
-  if (currentStage.value.key === 'OPENING') return [committee, overviewTab, historyTab, controlsTab]
-  if (currentStage.value.key === 'EVALUATION') return [...(isRfpEvaluationStage.value ? [{ key: 'evaluation', label: 'RFP evaluation', icon: 'lucide:list-checks' }] : []), committee, overviewTab, historyTab, controlsTab]
+  if (currentStage.value.key === 'OPENING') return [overviewTab, historyTab, controlsTab]
+  if (currentStage.value.key === 'EVALUATION') return [...(isRfpEvaluationStage.value ? [{ key: 'evaluation', label: 'RFP evaluation', icon: 'lucide:list-checks' }] : []), ...(canEvaluate.value ? [committee] : []), overviewTab, historyTab, controlsTab]
   if (currentStage.value.key === 'AWARD') return [awardTab, overviewTab, historyTab, controlsTab]
   return [overviewTab, historyTab, controlsTab]
 })

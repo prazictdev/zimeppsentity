@@ -4,7 +4,7 @@
       <header class="flex flex-wrap items-start justify-between gap-3">
         <div class="flex gap-3">
           <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-info/10 text-info"><Icon name="lucide:users" class="h-5 w-5" /></div>
-          <div><h2 class="font-semibold">Tender evaluation committee</h2><p class="text-sm text-base-content/60">Appoint active account holders from the annual-plan evaluation committee and select the chairperson.</p></div>
+          <div><h2 class="font-semibold">Tender evaluation committee</h2><p class="text-sm text-base-content/60">{{ committeeSourceDescription }}</p></div>
         </div>
         <NuxtLink to="/evaluations" class="btn btn-outline btn-sm"><Icon name="lucide:clipboard-list" class="h-4 w-4" />My evaluations</NuxtLink>
       </header>
@@ -14,8 +14,8 @@
 
       <template v-else>
         <div v-if="configuration.demo_mode" class="alert alert-warning py-2 text-sm"><Icon name="lucide:flask-conical" class="h-4 w-4" />Demo mode permits one chairperson to perform all evaluation roles.</div>
-        <div v-if="tender.status !== 'OPENED'" class="alert alert-info"><Icon name="lucide:info" class="h-5 w-5" />Committee appointment becomes available after controlled bid opening.</div>
-        <div v-else-if="!eligibleMembers.length" class="alert alert-warning"><Icon name="lucide:user-x" class="h-5 w-5" />No eligible users were found. Add active users with the Evaluation committee role to this annual plan.</div>
+        <div v-if="tender.status !== 'UNDER_EVALUATION'" class="alert alert-info"><Icon name="lucide:info" class="h-5 w-5" />Committee appointment becomes available at the Evaluation stage.</div>
+        <div v-else-if="!eligibleMembers.length" class="alert alert-warning"><Icon name="lucide:user-x" class="h-5 w-5" />No eligible users were found for this tender.</div>
 
         <div v-if="eligibleMembers.length" class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           <label v-for="member in eligibleMembers" :key="member.key" class="rounded-xl border p-3" :class="selectedMembers.includes(member.key) ? 'border-primary bg-primary/5' : 'border-base-200'">
@@ -50,7 +50,11 @@ const configuration = ref({ demo_mode: false, minimum_committee_members: 3 })
 const message = ref('')
 const messageOk = ref(false)
 const minimumMembers = computed(() => configuration.value.minimum_committee_members ?? 3)
-const editable = computed(() => props.tender.status === 'OPENED' && (!evaluation.value || ['COMMITTEE_SETUP', 'COMMITTEE_APPOINTED'].includes(evaluation.value.status)))
+const editable = computed(() => props.tender.status === 'UNDER_EVALUATION' && (!evaluation.value || ['COMMITTEE_SETUP', 'COMMITTEE_APPOINTED'].includes(evaluation.value.status)))
+const committeeSource = ref('ENTITY')
+const committeeSourceDescription = computed(() => committeeSource.value === 'APP'
+  ? 'Select members from the evaluation committee attached to the approved Annual Procurement Plan.'
+  : 'No approved Annual Procurement Plan roster is available, so active users from this entity account are listed.')
 
 async function load() {
   loading.value = true
@@ -60,6 +64,7 @@ async function load() {
     const planUserIds = new Set(planMembers.map(member => member.user_id))
     const manualUsers = (eligible.data?.manual_users ?? []).filter(user => !planUserIds.has(user.id)).map(user => ({ key: `user:${user.id}`, source: 'manual', user_id: user.id, name: `${user.name || ''} ${user.lastname || ''}`.trim(), email: user.email }))
     eligibleMembers.value = [...planMembers, ...manualUsers]
+    committeeSource.value = eligible.data?.committee_source ?? 'ENTITY'
     configuration.value = eligible.data?.configuration ?? configuration.value
   }
   if (workspace.ok) {
