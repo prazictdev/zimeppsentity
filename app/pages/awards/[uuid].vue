@@ -18,44 +18,62 @@
     <template v-else-if="canAccessAwards && tender">
       <section class="card card-border overflow-hidden bg-base-100 shadow-sm" aria-labelledby="award-details-heading">
         <div class="flex flex-col gap-3 border-b border-base-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div><h2 id="award-details-heading" class="font-semibold">{{ hasProductAwards ? 'Awards by product' : 'Awards by lot' }}</h2><p class="text-sm text-base-content/55">{{ hasProductAwards ? 'Winning products are grouped under each awarded bidder.' : 'Each lot and its awarded bidder.' }}</p></div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 id="award-details-heading" class="font-semibold">{{ isProductBasedAward ? 'Product / service awards' : 'Lot awards' }}</h2>
+              <span class="badge badge-outline badge-sm">{{ isProductBasedAward ? 'Award by product / service' : 'Award by lot' }}</span>
+            </div>
+            <p class="mt-1 text-sm text-base-content/55">{{ isProductBasedAward ? 'Each selected product or service is awarded separately.' : 'All products and services in each lot are awarded to one bidder.' }}</p>
+          </div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="badge badge-sm" :class="queueStatusClass(tender.award_queue_status)">{{ label(tender.award_queue_status) }}</span>
-            <button v-if="hasProductAwards" type="button" class="btn btn-outline btn-sm" @click="productsDialog?.showModal()"><Icon name="lucide:package-search" class="h-4 w-4" />View awarded products</button>
             <button v-if="canReverseCurrentAward" type="button" class="btn btn-error btn-outline btn-sm" @click="reverseDialog?.showModal()"><Icon name="lucide:undo-2" class="h-4 w-4" />Reverse award</button>
           </div>
         </div>
 
-        <div v-if="hasProductAwards" class="overflow-x-auto">
-          <table class="table">
-            <thead><tr><th>Awarded bidder</th><th>Products awarded</th><th class="text-right">Total award value</th></tr></thead>
-            <tbody><tr v-for="group in productAwardGroups" :key="group.key"><td class="font-medium">{{ group.supplierName }}</td><td>{{ group.products.length }}</td><td class="text-right font-mono font-semibold">{{ money(group.total, group.currencyCode) }}</td></tr></tbody>
+        <div v-if="isProductBasedAward && productAwards.length" class="overflow-x-auto">
+          <table class="table table-sm">
+            <thead><tr><th>Product / service</th><th>Lot</th><th class="text-right">Quantity</th><th class="text-right">Unit price</th><th>Awarded to</th><th class="text-right">Award value</th></tr></thead>
+            <tbody>
+              <tr v-for="award in productAwards" :key="award.key">
+                <td class="font-medium">{{ award.name }}</td>
+                <td class="text-base-content/65">{{ award.lotName }}</td>
+                <td class="text-right tabular-nums">{{ quantity(award.quantity) }}</td>
+                <td class="text-right tabular-nums">{{ award.unitPrice == null ? '—' : money(award.unitPrice, award.currencyCode) }}</td>
+                <td>{{ award.supplierName }}</td>
+                <td class="text-right font-semibold tabular-nums">{{ money(award.amount, award.currencyCode) }}</td>
+              </tr>
+            </tbody>
           </table>
         </div>
-        <div v-else-if="lotAwards.length" class="overflow-x-auto">
-          <table class="table">
-            <thead><tr><th>Lot</th><th>Awarded to</th><th class="text-right">Award amount</th></tr></thead>
-            <tbody><tr v-for="award in lotAwards" :key="award.key"><td class="font-medium">{{ award.lotName }}</td><td>{{ award.supplierName }}</td><td class="text-right font-mono font-semibold">{{ money(award.amount, award.currencyCode) }}</td></tr></tbody>
-          </table>
+        <div v-else-if="!isProductBasedAward && lotAwards.length" class="divide-y divide-base-200">
+          <section v-for="award in lotAwards" :key="award.key" :aria-labelledby="`${award.key}-heading`">
+            <div class="grid gap-3 bg-base-200/45 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,0.55fr)_auto] sm:items-center">
+              <div><p class="text-xs text-base-content/50">Lot</p><h3 :id="`${award.key}-heading`" class="font-semibold">{{ award.lotName }}</h3></div>
+              <div><p class="text-xs text-base-content/50">Awarded to</p><p class="font-medium">{{ award.supplierName }}</p></div>
+              <div class="sm:text-right"><p class="text-xs text-base-content/50">Lot award value</p><p class="font-semibold tabular-nums">{{ money(award.amount, award.currencyCode) }}</p></div>
+            </div>
+            <div v-if="award.items.length" class="overflow-x-auto">
+              <table class="table table-sm">
+                <thead><tr><th>Product / service</th><th class="text-right">Quantity</th><th class="text-right">Unit price</th><th class="text-right">Line value</th></tr></thead>
+                <tbody>
+                  <tr v-for="item in award.items" :key="item.key">
+                    <td class="font-medium">{{ item.name }}</td>
+                    <td class="text-right tabular-nums">{{ quantity(item.quantity) }}</td>
+                    <td class="text-right tabular-nums">{{ item.unitPrice == null ? '—' : money(item.unitPrice, item.currencyCode) }}</td>
+                    <td class="text-right font-semibold tabular-nums">{{ money(item.amount, item.currencyCode) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div v-else class="px-5 py-4 text-sm text-base-content/55">No product or service price breakdown was submitted for this lot.</div>
+          </section>
         </div>
         <div v-else class="p-5"><div role="status" class="alert"><Icon name="lucide:info" class="h-5 w-5" /><span>No award recommendation has been recorded yet.</span></div></div>
       </section>
 
       <TendersAwardChallengePanel :tender="tender" hide-award-summary @updated="loadTender" />
     </template>
-
-    <dialog ref="productsDialog" class="modal">
-      <div class="modal-box max-w-5xl p-0">
-        <header class="flex items-center justify-between border-b border-base-200 px-5 py-4"><div><h2 class="text-lg font-semibold">Awarded products</h2><p class="text-sm text-base-content/55">Products grouped by winning bidder.</p></div><form method="dialog"><button class="btn btn-circle btn-ghost btn-sm" aria-label="Close awarded products"><Icon name="lucide:x" class="h-4 w-4" /></button></form></header>
-        <div class="max-h-[70vh] space-y-4 overflow-y-auto p-5">
-          <section v-for="group in productAwardGroups" :key="group.key" class="overflow-hidden rounded-box border border-base-200">
-            <div class="flex flex-col gap-1 bg-base-200/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"><h3 class="font-semibold">{{ group.supplierName }}</h3><span class="font-mono text-sm font-semibold">{{ money(group.total, group.currencyCode) }}</span></div>
-            <div class="overflow-x-auto"><table class="table table-sm"><thead><tr><th>Lot</th><th>Product</th><th class="text-right">Quantity</th><th class="text-right">Unit price</th><th class="text-right">Award amount</th></tr></thead><tbody><tr v-for="product in group.products" :key="product.key"><td>{{ product.lotName }}</td><td class="font-medium">{{ product.name }}</td><td class="text-right font-mono">{{ product.quantity ?? '—' }}</td><td class="text-right font-mono">{{ product.unitPrice == null ? '—' : money(product.unitPrice, product.currencyCode) }}</td><td class="text-right font-mono font-semibold">{{ money(product.amount, product.currencyCode) }}</td></tr></tbody></table></div>
-          </section>
-        </div>
-      </div>
-      <form method="dialog" class="modal-backdrop"><button>close</button></form>
-    </dialog>
 
     <dialog ref="reverseDialog" class="modal">
       <div class="modal-box">
@@ -87,29 +105,42 @@ const loadError = ref('')
 const actionMessage = ref('')
 const actionSucceeded = ref(false)
 const reversalReason = ref('')
-const productsDialog = ref(null)
 const reverseDialog = ref(null)
 const label = value => String(value || '').replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase())
 const queueStatusClass = status => ({ AWAITING_AWARD_RECOMMENDATION: 'badge-ghost', AWAITING_AWARD_GENERATION: 'badge-warning', AWAITING_FINAL_AWARD: 'badge-info', AWARD_GENERATED: 'badge-success' }[status] || 'badge-ghost')
 const money = (amount, currency = 'USD') => new Intl.NumberFormat('en-ZW', { style: 'currency', currency: currency || 'USD' }).format(Number(amount || 0))
+const quantity = value => value == null ? '—' : new Intl.NumberFormat('en-ZW', { maximumFractionDigits: 2 }).format(Number(value))
 const scopedAwards = computed(() => tender.value?.scoped_awards ?? [])
-const hasProductAwards = computed(() => scopedAwards.value.some(award => award.type === 'PRODUCT'))
+const isProductBasedAward = computed(() => String(tender.value?.response_rules || '').toUpperCase() === 'SELECTED')
 const canReverseCurrentAward = computed(() => canReverseAward.value && tender.value?.award?.status === 'PUBLISHED' && tender.value?.status === 'STANDSTILL')
-const productAwardGroups = computed(() => {
-  const groups = new Map()
-  scopedAwards.value.filter(award => award.type === 'PRODUCT').forEach((award) => {
-    const key = String(award.supplier?.id ?? award.supplier?.uuid ?? award.supplier?.name ?? 'unassigned')
-    if (!groups.has(key)) groups.set(key, { key, supplierName: award.supplier?.name || 'Not assigned', currencyCode: award.currency_code || 'USD', total: 0, products: [] })
-    const group = groups.get(key)
-    group.total += Number(award.amount || 0)
-    group.products.push({ key: award.key, name: award.name || 'Unnamed product', lotName: award.lot_name || 'Unspecified lot', quantity: award.quantity, unitPrice: award.unit_price, amount: award.amount, currencyCode: award.currency_code || 'USD' })
-  })
-  return [...groups.values()]
-})
+const productAwards = computed(() => scopedAwards.value.filter(award => award.type === 'PRODUCT').map(award => ({
+  key: award.key,
+  name: award.name || 'Unnamed product / service',
+  lotName: award.lot_name || 'Unspecified lot',
+  supplierName: award.supplier?.name || 'Not assigned',
+  quantity: award.quantity,
+  unitPrice: award.unit_price,
+  amount: award.amount,
+  currencyCode: award.currency_code || 'USD',
+})))
 const lotAwards = computed(() => {
-  const lots = scopedAwards.value.filter(award => award.type !== 'PRODUCT').map(award => ({ key: award.key, lotName: award.lot_name || award.name || 'Tender award', supplierName: award.supplier?.name || 'Not assigned', amount: award.amount, currencyCode: award.currency_code || 'USD' }))
+  const lots = scopedAwards.value.filter(award => award.type !== 'PRODUCT').map(award => ({
+    key: award.key,
+    lotName: award.lot_name || award.name || 'Tender award',
+    supplierName: award.supplier?.name || 'Not assigned',
+    amount: award.amount,
+    currencyCode: award.currency_code || 'USD',
+    items: (award.items || []).map(item => ({
+      key: item.key,
+      name: item.name || 'Unnamed product / service',
+      quantity: item.quantity,
+      unitPrice: item.unit_price,
+      amount: item.amount,
+      currencyCode: award.currency_code || 'USD',
+    })),
+  }))
   if (lots.length) return lots
-  if (tender.value?.award && !hasProductAwards.value) return [{ key: tender.value.award.uuid || 'tender-award', lotName: 'Tender award', supplierName: tender.value.award.supplier_name || 'Not assigned', amount: tender.value.award.amount, currencyCode: tender.value.award.currency_code || 'USD' }]
+  if (tender.value?.award && !isProductBasedAward.value) return [{ key: tender.value.award.uuid || 'tender-award', lotName: 'Tender award', supplierName: tender.value.award.supplier_name || 'Not assigned', amount: tender.value.award.amount, currencyCode: tender.value.award.currency_code || 'USD', items: [] }]
   return []
 })
 
