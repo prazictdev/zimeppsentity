@@ -79,7 +79,7 @@ test('implements the evaluated award recommendation on the award page', () => {
   assert.ok(awardPanelSource.includes('Current evaluation recommendation'));
   assert.ok(awardPanelSource.includes('result => result.recommended'));
   assert.ok(awardPanelSource.includes('applyEvaluationRecommendation()'));
-  assert.ok(awardPanelSource.includes('Recommend award'));
+  assert.ok(awardPanelSource.includes('Save Award Recommendation'));
   assert.ok(awardPanelSource.includes("&& !award.value"));
   assert.ok(awardPanelSource.includes('<LcsFinancialReview'));
   assert.ok(awardPanelSource.includes(':show-summary="false"'));
@@ -87,6 +87,8 @@ test('implements the evaluated award recommendation on the award page', () => {
   assert.ok(awardPanelSource.includes('lcsApi.awardReview(props.tender.uuid)'));
   assert.ok(lcsApiSource.includes('/lcs/award-review'));
   assert.ok(awardPanelSource.includes('<h2 class="text-lg font-semibold">Recommend Award</h2>'));
+  assert.ok(awardPanelSource.includes("navigateTo('/tenders/awards')"));
+  assert.equal(awardPanelSource.includes('Issue proposed award'), false);
   assert.equal(awardPanelSource.includes('Award, standstill and challenges'), false);
   assert.equal(awardPanelSource.includes('Current award recommendation'), false);
 });
@@ -96,4 +98,6 @@ test('award queue displays the award generation status', () => {
 
   assert.ok(awardQueueSource.includes('tender.award_queue_status'));
   assert.ok(awardQueueSource.includes("AWAITING_AWARD_GENERATION: 'badge-warning'"));
+  assert.ok(awardQueueSource.includes('Create official award notice'));
+  assert.ok(awardQueueSource.includes('publishTenderAward(tender.uuid)'));
 });

@@ -48,7 +48,7 @@
           <label class="fieldset"><span class="fieldset-legend">Evaluated amount</span><input v-model.number="awardForm.amount" type="number" min="0" step="0.01" class="input input-bordered w-full" required></label>
           <label class="fieldset"><span class="fieldset-legend">Currency</span><input v-model.trim="awardForm.currency_code" maxlength="3" class="input input-bordered w-full uppercase" required></label>
           <label class="fieldset sm:col-span-2"><span class="fieldset-legend">Evaluation recommendation and justification</span><textarea v-model.trim="awardForm.justification" class="textarea textarea-bordered min-h-28 w-full" required /></label>
-          <div class="flex justify-end sm:col-span-2"><button class="btn btn-primary" type="submit" :disabled="saving"><span v-if="saving" class="loading loading-spinner loading-sm" /><Icon v-else name="lucide:award" class="h-4 w-4" /> Recommend award</button></div>
+          <div class="flex justify-end sm:col-span-2"><button class="btn btn-primary" type="submit" :disabled="saving"><span v-if="saving" class="loading loading-spinner loading-sm" /><Icon v-else name="lucide:save" class="h-4 w-4" /> Save Award Recommendation</button></div>
         </form>
 
         <div v-if="award" class="rounded-lg border border-base-200 bg-base-200/20 p-4">
@@ -59,7 +59,7 @@
           <p class="mt-3 whitespace-pre-line text-sm">{{ award.justification }}</p>
           <div v-if="award.standstill_ends_at" class="mt-3 flex items-center gap-2 text-sm"><Icon name="lucide:calendar-clock" class="h-4 w-4 text-warning" /> Standstill ends {{ formatDate(award.standstill_ends_at) }}</div>
           <div class="mt-4 flex flex-wrap justify-end gap-2">
-            <button v-if="award.status === 'DRAFT'" type="button" class="btn btn-warning" :disabled="saving" @click="publishAward"><Icon name="lucide:megaphone" class="h-4 w-4" /> Issue proposed award</button>
+            <button v-if="award.status === 'DRAFT'" type="button" class="btn btn-primary" @click="openAwards"><Icon name="lucide:save" class="h-4 w-4" /> Save Award Recommendation</button>
             <button v-if="['PUBLISHED', 'STANDSTILL'].includes(award.status)" type="button" class="btn btn-success" :disabled="saving || hasOpenChallenge" @click="finalizeAward"><Icon name="lucide:badge-check" class="h-4 w-4" /> Confirm final award</button>
           </div>
         </div>
@@ -92,7 +92,7 @@ import { useLeastCostSelectionApi } from '~/features/least-cost-selection/api'
 
 const props = defineProps({ tender: { type: Object, required: true } })
 const emit = defineEmits(['updated'])
-const { getTenderAward, saveTenderAward, publishTenderAward, finalizeTenderAward, getTenderChallenges, decideTenderChallenge, getTenderEvaluationResults } = useTenderHelper()
+const { getTenderAward, saveTenderAward, finalizeTenderAward, getTenderChallenges, decideTenderChallenge, getTenderEvaluationResults } = useTenderHelper()
 const lcsApi = useLeastCostSelectionApi()
 const loading = ref(true)
 const saving = ref(false)
@@ -167,16 +167,27 @@ async function load() {
 async function perform(operation, successMessage) {
   saving.value = true
   message.value = ''
+  let succeeded = false
   try {
     const { data, status, error } = await operation()
     messageOk.value = status.value
     message.value = status.value ? data.value?.message || successMessage : error.value?.data?.message || 'The award action failed.'
-    if (status.value) { await load(); emit('updated') }
+    if (status.value) {
+      succeeded = true
+      await load()
+      emit('updated')
+    }
   } finally { saving.value = false }
+
+  return succeeded
 }
 
-async function saveAward() { const { supplier_bid_id: _supplierBidId, ...payload } = awardForm; await perform(() => saveTenderAward(props.tender.uuid, { ...payload, supplier_company_id: awardForm.supplier_company_id || null }), 'Award recommendation recorded.') }
-async function publishAward() { await perform(() => publishTenderAward(props.tender.uuid), 'Proposed award issued and standstill started.') }
+async function saveAward() {
+  const { supplier_bid_id: _supplierBidId, ...payload } = awardForm
+  const saved = await perform(() => saveTenderAward(props.tender.uuid, { ...payload, supplier_company_id: awardForm.supplier_company_id || null }), 'Award recommendation saved.')
+  if (saved) await navigateTo('/tenders/awards')
+}
+async function openAwards() { await navigateTo('/tenders/awards') }
 async function finalizeAward() { await perform(() => finalizeTenderAward(props.tender.uuid), 'Final award confirmed.') }
 async function decide(challenge) { await perform(() => decideTenderChallenge(props.tender.uuid, challenge.uuid || challenge.id, { status: challenge.decision_status, decision: challenge.decision_text, remedy: challenge.remedy_text || null }), 'Challenge decision recorded.') }
 
