@@ -81,9 +81,19 @@ test('implements the evaluated award recommendation on the award page', () => {
   assert.ok(awardPanelSource.includes('applyEvaluationRecommendation()'));
   assert.ok(awardPanelSource.includes('Recommend award'));
   assert.ok(awardPanelSource.includes("&& !award.value"));
-  assert.ok(awardPanelSource.includes('Least-cost award recommendation'));
   assert.ok(awardPanelSource.includes('<LcsFinancialReview'));
+  assert.ok(awardPanelSource.includes(':show-summary="false"'));
   assert.ok(awardPanelSource.includes('canDraftAward && !isLcs'));
   assert.ok(awardPanelSource.includes('lcsApi.awardReview(props.tender.uuid)'));
   assert.ok(lcsApiSource.includes('/lcs/award-review'));
+  assert.ok(awardPanelSource.includes('<h2 class="text-lg font-semibold">Recommend Award</h2>'));
+  assert.equal(awardPanelSource.includes('Award, standstill and challenges'), false);
+  assert.equal(awardPanelSource.includes('Current award recommendation'), false);
+});
+
+test('award queue displays the award generation status', () => {
+  const awardQueueSource = fs.readFileSync(new URL('../app/pages/tenders/awards.vue', import.meta.url), 'utf8');
+
+  assert.ok(awardQueueSource.includes('tender.award_queue_status'));
+  assert.ok(awardQueueSource.includes("AWAITING_AWARD_GENERATION: 'badge-warning'"));
 });

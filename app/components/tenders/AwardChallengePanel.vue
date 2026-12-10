@@ -1,14 +1,14 @@
 <template>
   <section class="card border border-base-200 bg-base-100 shadow-sm">
     <div class="card-body gap-5 p-4 sm:p-5">
-      <header class="flex gap-3">
-        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning">
-          <Icon name="lucide:award" class="h-5 w-5" />
+      <header class="flex items-center justify-between gap-3 border-b border-base-200 pb-4">
+        <div class="flex items-center gap-3">
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning">
+            <Icon name="lucide:award" class="h-5 w-5" />
+          </div>
+          <h2 class="text-lg font-semibold">Recommend Award</h2>
         </div>
-        <div>
-          <h2 class="font-semibold">Award, standstill and challenges</h2>
-          <p class="text-sm text-base-content/60">The recommended bidder is recorded separately from the Accounting Officer’s decision and statutory standstill.</p>
-        </div>
+        <span v-if="isLcs" class="badge badge-success badge-soft shrink-0"><Icon name="lucide:calculator" class="h-3.5 w-3.5" />System evaluated</span>
       </header>
 
       <div v-if="message" class="alert py-2" :class="messageOk ? 'alert-success' : 'alert-error'">
@@ -19,19 +19,11 @@
       <div v-if="loading" class="flex items-center gap-2 text-sm text-base-content/50"><span class="loading loading-spinner loading-sm" /> Loading award record…</div>
       <template v-else>
         <section v-if="isLcs" class="space-y-4">
-          <div class="flex flex-col gap-2 border-b border-base-200 pb-4 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <h3 class="font-semibold">Least-cost award recommendation</h3>
-              <p class="text-sm text-base-content/60">Every compliant response is ranked by evaluated price. The lowest offer in each award scope is marked as the winning bidder.</p>
-            </div>
-            <span class="badge badge-success badge-soft shrink-0"><Icon name="lucide:calculator" class="h-3.5 w-3.5" />System evaluated</span>
-          </div>
-
           <div v-if="lcsReviewError" role="alert" class="alert alert-error alert-soft">
             <Icon name="lucide:triangle-alert" class="h-5 w-5" />
             <span>{{ lcsReviewError }}</span>
           </div>
-          <LcsFinancialReview v-else :review="lcsFinancialReview" />
+          <LcsFinancialReview v-else :review="lcsFinancialReview" :show-summary="false" />
 
           <div v-if="lcsFinancialReview && !award" role="alert" class="alert alert-warning alert-soft">
             <Icon name="lucide:clock-3" class="h-5 w-5" />
@@ -61,7 +53,7 @@
 
         <div v-if="award" class="rounded-lg border border-base-200 bg-base-200/20 p-4">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div><p class="text-xs font-medium text-base-content/50">Current award recommendation</p><p class="text-lg font-semibold">{{ award.supplier_name }}</p><p class="font-mono text-sm">{{ formatMoney(award.amount, award.currency_code) }}</p></div>
+            <div><p class="text-sm font-semibold">Recommend Award</p><p class="mt-1 text-lg font-semibold">{{ award.supplier_name }}</p><p class="font-mono text-sm">{{ formatMoney(award.amount, award.currency_code) }}</p></div>
             <span class="badge badge-lg" :class="awardStatusClass">{{ pretty(award.status) }}</span>
           </div>
           <p class="mt-3 whitespace-pre-line text-sm">{{ award.justification }}</p>
