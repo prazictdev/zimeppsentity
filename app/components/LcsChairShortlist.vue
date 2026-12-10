@@ -1,10 +1,5 @@
 <template>
   <section class="space-y-6">
-    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-5">
-      <div><p class="text-xs font-semibold uppercase tracking-wide text-primary">Step 3</p><h2 class="mt-1 text-xl font-bold">Chairperson shortlisting</h2><p class="mt-1 text-sm text-base-content/55">Review committee responses, shortlist compliant bidders, and submit the recommendation.</p></div>
-      <button class="btn btn-ghost btn-sm" @click="emit('back')"><Icon name="lucide:arrow-left" class="h-4 w-4" />Back to evaluations</button>
-    </div>
-
     <div v-if="loading" class="flex items-center gap-2 rounded-2xl border border-base-200 bg-base-100 p-8"><span class="loading loading-spinner loading-sm" />Loading committee responses…</div>
     <div v-else-if="errorMessage" class="alert alert-error"><Icon name="lucide:triangle-alert" class="h-5 w-5" />{{ errorMessage }}</div>
 
@@ -29,7 +24,7 @@
           <label class="fieldset"><span class="fieldset-legend">Committee recommendation</span><textarea v-model.trim="recommendation" class="textarea textarea-bordered min-h-32 w-full" placeholder="Enter the committee's recommendation" /></label>
           <label class="fieldset"><span class="fieldset-legend">Signed evaluation committee minutes</span><input type="file" class="file-input file-input-bordered w-full" accept=".pdf,.doc,.docx" @change="minutesFile = $event.target.files?.[0] || null"></label>
           <div v-if="message" class="alert alert-error"><Icon name="lucide:triangle-alert" class="h-5 w-5" />{{ message }}</div>
-          <div class="flex flex-wrap justify-end gap-2"><button class="btn btn-ghost" @click="emit('back')">Back</button><button class="btn btn-primary" :disabled="saving || !shortlisted.length || !recommendation || !minutesFile" @click="submit"><span v-if="saving" class="loading loading-spinner loading-sm" /><Icon v-else name="lucide:send" class="h-4 w-4" />Send to PMU</button></div>
+          <div class="flex flex-wrap justify-end gap-2"><button class="btn btn-ghost" @click="emit('back')">Back to tender</button><button class="btn btn-primary" :disabled="saving || !shortlisted.length || !recommendation || !minutesFile" @click="submit"><span v-if="saving" class="loading loading-spinner loading-sm" /><Icon v-else name="lucide:send" class="h-4 w-4" />Send to PMU</button></div>
         </div>
       </main>
     </div>

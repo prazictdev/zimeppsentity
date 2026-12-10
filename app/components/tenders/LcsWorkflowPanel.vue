@@ -40,10 +40,9 @@
       </template>
 
       <template v-else-if="evaluation.status === 'CHAIR_REVIEW'">
-        <LcsChairShortlist v-if="showShortlist && workspace.actors.is_chairperson" :tender-uuid="tender.uuid" :workspace="workspace" @back="showShortlist = false" @submitted="handleShortlistSubmitted" />
-        <div v-else class="flex flex-col gap-4 rounded-lg border border-success/30 bg-success/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-col gap-4 rounded-lg border border-success/30 bg-success/5 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div><p class="font-semibold">All committee members have evaluated</p><p class="text-sm text-base-content/60">The chairperson can now review the committed decisions and prepare the shortlist.</p></div>
-          <button v-if="workspace.actors.is_chairperson" type="button" class="btn btn-primary" @click="showShortlist = true"><Icon name="lucide:list-checks" class="h-4 w-4" />Proceed to shortlisting</button>
+          <NuxtLink v-if="workspace.actors.is_chairperson" :to="`/tenders/${tender.uuid}/shortlisting`" class="btn btn-primary"><Icon name="lucide:list-checks" class="h-4 w-4" />Open shortlisting</NuxtLink>
           <span v-else class="badge badge-warning">Waiting for chairperson</span>
         </div>
       </template>
@@ -79,7 +78,6 @@
 </template>
 
 <script setup>
-import LcsChairShortlist from '~/components/LcsChairShortlist.vue'
 import LcsCommentsThread from '~/components/LcsCommentsThread.vue'
 import LcsFinancialReview from '~/components/LcsFinancialReview.vue'
 import { useLeastCostSelectionApi } from '~/features/least-cost-selection/api'
@@ -89,7 +87,6 @@ const emit = defineEmits(['updated', 'status'])
 const api = useLeastCostSelectionApi()
 const workspace = ref(null)
 const saving = ref(false)
-const showShortlist = ref(false)
 const message = ref('')
 const messageOk = ref(false)
 const pmuComments = ref('')
@@ -117,14 +114,6 @@ async function run(action, success) {
   message.value = result.ok ? success : result.error
   if (result.ok) { await load(); emit('updated') }
   saving.value = false
-}
-
-async function handleShortlistSubmitted() {
-  showShortlist.value = false
-  messageOk.value = true
-  message.value = 'The shortlist was submitted to the PMU.'
-  await load()
-  emit('updated')
 }
 
 const submitPmu = () => run(() => api.pmuSubmit(props.tender.uuid, { comments: pmuComments.value }), 'Recommendation sent to the Accounting Officer.')

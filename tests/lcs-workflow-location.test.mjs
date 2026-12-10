@@ -8,8 +8,9 @@ const individualPage = read('../app/pages/evaluations/least-cost-selection/[uuid
 const workflowPanel = read('../app/components/tenders/LcsWorkflowPanel.vue')
 const committeePanel = read('../app/components/tenders/LcsCommitteePanel.vue')
 const tenderPage = read('../app/pages/tenders/[uuid]/index.vue')
+const shortlistingPage = read('../app/pages/tenders/[uuid]/shortlisting.vue')
 
-for (const [name, source] of [['individual evaluation', individualPage], ['tender workflow', workflowPanel], ['committee status', committeePanel]]) {
+for (const [name, source] of [['individual evaluation', individualPage], ['tender workflow', workflowPanel], ['committee status', committeePanel], ['standalone shortlisting', shortlistingPage]]) {
   test(`${name} template compiles`, () => {
     const { descriptor } = parse(source)
     const result = compileTemplate({ source: descriptor.template.content, filename: name, id: name.replaceAll(' ', '-') })
@@ -25,9 +26,13 @@ test('personal workspace stops after the individual evaluation', () => {
   assert.equal(individualPage.includes('Accounting Officer decision'), false)
 })
 
-test('shortlisting and later decisions live in the tender workflow', () => {
-  assert.ok(workflowPanel.includes('Proceed to shortlisting'))
-  assert.ok(workflowPanel.includes('LcsChairShortlist'))
+test('shortlisting has a standalone workspace while later decisions remain in the tender workflow', () => {
+  assert.ok(workflowPanel.includes('Open shortlisting'))
+  assert.equal(workflowPanel.includes('LcsChairShortlist'), false)
+  assert.ok(workflowPanel.includes(`/shortlisting`))
+  assert.ok(shortlistingPage.includes('<LcsChairShortlist'))
+  assert.ok(shortlistingPage.includes('Chairperson access required'))
+  assert.ok(shortlistingPage.includes("workspace?.evaluation?.status !== 'CHAIR_REVIEW'"))
   assert.ok(workflowPanel.includes('PMU financial review'))
   assert.ok(workflowPanel.includes('Accounting Officer decision'))
   assert.ok(tenderPage.includes('<TendersLcsWorkflowPanel'))
