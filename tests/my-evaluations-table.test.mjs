@@ -21,4 +21,6 @@ test('shows assigned evaluations in a searchable and filterable table', () => {
   assert.ok(source.includes('Tender number, title, method or role'));
   assert.ok(source.includes('No evaluations match the current filters'));
   assert.ok(source.includes('Open evaluation'));
+  assert.ok(source.includes("item.evaluation_type === 'LCS' || methodCode === 'LCS'"));
+  assert.ok(source.includes('`/evaluations/least-cost-selection/${item.uuid}`'));
 });

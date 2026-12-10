@@ -93,7 +93,11 @@ const typeLabel = type => ({ RFQ: 'RFQ workflow', LCS: 'Least Cost Selection', E
 const typeIcon = type => ({ RFQ: 'lucide:file-question', LCS: 'lucide:badge-dollar-sign', EOI: 'lucide:briefcase-business', COMMITTEE: 'lucide:users' })[type] || 'lucide:clipboard-check'
 const typeStyle = type => ({ RFQ: 'bg-primary/10 text-primary', LCS: 'bg-warning/10 text-warning', EOI: 'bg-success/10 text-success', COMMITTEE: 'bg-info/10 text-info' })[type] || 'bg-base-200 text-base-content'
 const statusStyle = status => ['COMPLETED', 'APPROVED', 'SUBMITTED'].includes(String(status || '').toUpperCase()) ? 'badge-success badge-outline' : ['RETURNED', 'REJECTED', 'CANCELLED'].includes(String(status || '').toUpperCase()) ? 'badge-error badge-outline' : ['IN_PROGRESS', 'UNDER_EVALUATION', 'OPEN'].includes(String(status || '').toUpperCase()) ? 'badge-info badge-outline' : 'badge-ghost'
-const evaluationUrl = item => item.detail_url || `/evaluations/${item.uuid}`
+const evaluationUrl = (item) => {
+  const methodCode = String(item.bidevaluationmethod?.code || '').toUpperCase()
+  if (item.evaluation_type === 'LCS' || methodCode === 'LCS') return `/evaluations/least-cost-selection/${item.uuid}`
+  return item.detail_url || `/evaluations/${item.uuid}`
+}
 const evaluationStatus = item => item.evaluation_status || 'NOT_STARTED'
 const availableTypes = computed(() => Object.entries(evaluations.value.reduce((counts, item) => ({ ...counts, [item.evaluation_type]: (counts[item.evaluation_type] || 0) + 1 }), {})).map(([value, count]) => ({ value, count, label: typeLabel(value) })).sort((left, right) => left.label.localeCompare(right.label)))
 const availableStatuses = computed(() => Object.entries(evaluations.value.reduce((counts, item) => { const value = evaluationStatus(item); return { ...counts, [value]: (counts[value] || 0) + 1 } }, {})).map(([value, count]) => ({ value, count, label: pretty(value) })).sort((left, right) => left.label.localeCompare(right.label)))
