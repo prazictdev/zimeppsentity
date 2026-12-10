@@ -162,9 +162,12 @@
             </div>
           </dl>
 
-          <div v-if="primaryActions.length || publicationMonitor?.can_proceed_to_opening" class="rounded-lg border border-base-200 bg-base-200/25 p-3"><p class="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/45">Actions for this stage</p><div class="flex flex-wrap gap-2">
+          <div v-if="primaryActions.length || publicationMonitor?.can_proceed_to_opening || currentStage.key === 'AWARD'" class="rounded-lg border border-base-200 bg-base-200/25 p-3"><p class="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/45">Actions for this stage</p><div class="flex flex-wrap gap-2">
             <NuxtLink v-if="publicationMonitor?.can_proceed_to_opening" :to="`/tenders/${uuid}/bid-opening`" class="btn btn-primary btn-sm">
               <Icon name="lucide:folder-open" class="h-4 w-4" /> Proceed to Opening
+            </NuxtLink>
+            <NuxtLink v-if="currentStage.key === 'AWARD'" :to="`/tenders/awards/${uuid}`" class="btn btn-primary btn-sm">
+              <Icon name="lucide:award" class="h-4 w-4" /> Manage award
             </NuxtLink>
             <button
               v-for="action in primaryActions"
@@ -245,12 +248,6 @@
 
       <TendersEvaluationScoringPanel
         v-if="activeTab === 'evaluation' && isRfpEvaluationStage"
-        :tender="tender"
-        @updated="refresh"
-      />
-
-      <TendersAwardChallengePanel
-        v-if="activeTab === 'award' && currentStage.key === 'AWARD'"
         :tender="tender"
         @updated="refresh"
       />
@@ -775,7 +772,7 @@ const primaryActions = computed(() => availableActions.value.filter(action => !d
   && (action !== 'start_evaluation' || canEvaluate.value)))
 const destructiveActions = computed(() => availableActions.value.filter(action => destructiveActionNames.includes(action)))
 const transitions = ref([])
-const requestedTab = ['overview', 'eoi', 'clarifications', 'addenda', 'history', 'controls', 'evaluation-committee', 'evaluation', 'award'].includes(String(route.query.tab)) ? String(route.query.tab) : ''
+const requestedTab = ['overview', 'eoi', 'clarifications', 'addenda', 'history', 'controls', 'evaluation-committee', 'evaluation'].includes(String(route.query.tab)) ? String(route.query.tab) : ''
 const activeTab = ref(requestedTab)
 
 const overviewTab = { key: 'overview', label: 'Tender information', icon: 'lucide:layout-dashboard' }
@@ -783,7 +780,6 @@ const clarificationsTab = { key: 'clarifications', label: 'Clarifications', icon
 const addendaTab = { key: 'addenda', label: 'Addenda', icon: 'lucide:file-pen-line' }
 const historyTab = { key: 'history', label: 'Audit history', icon: 'lucide:history' }
 const controlsTab = { key: 'controls', label: 'Procurement controls', icon: 'lucide:shield-alert' }
-const awardTab = { key: 'award', label: 'Award and standstill', icon: 'lucide:trophy' }
 const detailTabs = computed(() => {
   const committee = { key: 'evaluation-committee', label: 'Evaluation committee', icon: 'lucide:users' }
   if (currentStage.value.key === 'PREPARATION') return [overviewTab, ...(isConsultancy.value ? [{ key: 'eoi', label: 'EOI workflow', icon: 'lucide:clipboard-list' }] : []), historyTab, controlsTab]
@@ -791,7 +787,7 @@ const detailTabs = computed(() => {
   if (currentStage.value.key === 'MARKET' || publicationMonitor.value?.is_open === false) return [overviewTab, clarificationsTab, addendaTab, historyTab, controlsTab]
   if (currentStage.value.key === 'OPENING') return [overviewTab, historyTab, controlsTab]
   if (['EVALUATION', 'SHORTLISTING'].includes(currentStage.value.key)) return [...(isRfpEvaluationStage.value ? [{ key: 'evaluation', label: 'RFP evaluation', icon: 'lucide:list-checks' }] : []), ...(canAssignEvaluationCommittee.value ? [committee] : []), overviewTab, historyTab, controlsTab]
-  if (currentStage.value.key === 'AWARD') return [awardTab, overviewTab, historyTab, controlsTab]
+  if (currentStage.value.key === 'AWARD') return [overviewTab, historyTab, controlsTab]
   return [overviewTab, historyTab, controlsTab]
 })
 const defaultStageTab = computed(() => detailTabs.value[0]?.key || 'overview')

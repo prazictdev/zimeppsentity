@@ -59,7 +59,7 @@
           <p class="mt-3 whitespace-pre-line text-sm">{{ award.justification }}</p>
           <div v-if="award.standstill_ends_at" class="mt-3 flex items-center gap-2 text-sm"><Icon name="lucide:calendar-clock" class="h-4 w-4 text-warning" /> Standstill ends {{ formatDate(award.standstill_ends_at) }}</div>
           <div class="mt-4 flex flex-wrap justify-end gap-2">
-            <button v-if="award.status === 'DRAFT'" type="button" class="btn btn-primary" @click="openAwards"><Icon name="lucide:save" class="h-4 w-4" /> Save Award Recommendation</button>
+            <button v-if="award.status === 'DRAFT'" type="button" class="btn btn-warning" :disabled="saving" @click="publishAward"><Icon name="lucide:file-badge" class="h-4 w-4" /> Create official award notice</button>
             <button v-if="['PUBLISHED', 'STANDSTILL'].includes(award.status)" type="button" class="btn btn-success" :disabled="saving || hasOpenChallenge" @click="finalizeAward"><Icon name="lucide:badge-check" class="h-4 w-4" /> Confirm final award</button>
           </div>
         </div>
@@ -92,7 +92,7 @@ import { useLeastCostSelectionApi } from '~/features/least-cost-selection/api'
 
 const props = defineProps({ tender: { type: Object, required: true } })
 const emit = defineEmits(['updated'])
-const { getTenderAward, saveTenderAward, finalizeTenderAward, getTenderChallenges, decideTenderChallenge, getTenderEvaluationResults } = useTenderHelper()
+const { getTenderAward, saveTenderAward, publishTenderAward, finalizeTenderAward, getTenderChallenges, decideTenderChallenge, getTenderEvaluationResults } = useTenderHelper()
 const lcsApi = useLeastCostSelectionApi()
 const loading = ref(true)
 const saving = ref(false)
@@ -184,10 +184,9 @@ async function perform(operation, successMessage) {
 
 async function saveAward() {
   const { supplier_bid_id: _supplierBidId, ...payload } = awardForm
-  const saved = await perform(() => saveTenderAward(props.tender.uuid, { ...payload, supplier_company_id: awardForm.supplier_company_id || null }), 'Award recommendation saved.')
-  if (saved) await navigateTo('/tenders/awards')
+  await perform(() => saveTenderAward(props.tender.uuid, { ...payload, supplier_company_id: awardForm.supplier_company_id || null }), 'Award recommendation saved.')
 }
-async function openAwards() { await navigateTo('/tenders/awards') }
+async function publishAward() { await perform(() => publishTenderAward(props.tender.uuid), 'Official award notice created and standstill started.') }
 async function finalizeAward() { await perform(() => finalizeTenderAward(props.tender.uuid), 'Final award confirmed.') }
 async function decide(challenge) { await perform(() => decideTenderChallenge(props.tender.uuid, challenge.uuid || challenge.id, { status: challenge.decision_status, decision: challenge.decision_text, remedy: challenge.remedy_text || null }), 'Challenge decision recorded.') }
 
