@@ -29,9 +29,9 @@
           </div>
           <div class="overflow-x-auto rounded-lg border border-base-200">
           <table class="table table-sm">
-            <thead><tr><th>Committee role</th><th class="min-w-72">Assigned user</th><th>Assignment status</th><th class="w-32 text-center">Chairperson</th></tr></thead>
+            <thead><tr><th>Committee role</th><th class="min-w-72">Assigned user</th><th>{{ evaluationStarted ? 'Evaluation status' : 'Assignment status' }}</th><th class="w-32 text-center">Chairperson</th></tr></thead>
             <tbody>
-              <tr v-for="slot in committeeRoleSlots" :key="slot.key" :class="slotIsComplete(slot) ? 'bg-success/5' : 'bg-error/5'">
+              <tr v-for="slot in committeeRoleSlots" :key="slot.key" :class="slotRowClass(slot)">
                 <td>
                   <template v-if="slot.custom">
                     <div class="flex min-w-64 items-center gap-2">
@@ -50,7 +50,10 @@
                   </select>
                 </td>
                 <td>
-                  <div v-if="assignedMember(slot)" class="flex items-center gap-2 text-sm text-success"><Icon name="lucide:circle-check" class="h-4 w-4" /><span><strong>{{ assignedMember(slot).name }}</strong> assigned</span></div>
+                  <div v-if="evaluationStarted && assignedMember(slot) && slot.voting && memberHasEvaluated(slot)" class="flex items-center gap-2 text-sm font-semibold text-success"><span class="status status-success status-sm" aria-hidden="true" /><span>Evaluated</span></div>
+                  <div v-else-if="evaluationStarted && assignedMember(slot) && slot.voting" class="flex items-center gap-2 text-sm font-semibold text-error"><span class="status status-error status-sm" aria-hidden="true" /><span>Not evaluated</span></div>
+                  <div v-else-if="evaluationStarted && assignedMember(slot) && !slot.voting" class="flex items-center gap-2 text-sm text-base-content/60"><span class="status status-neutral status-sm" aria-hidden="true" /><span>Not required</span></div>
+                  <div v-else-if="assignedMember(slot)" class="flex items-center gap-2 text-sm text-success"><Icon name="lucide:circle-check" class="h-4 w-4" /><span><strong>{{ assignedMember(slot).name }}</strong> assigned</span></div>
                   <div v-else class="flex items-center gap-2 text-sm font-semibold text-error"><Icon name="lucide:circle-alert" class="h-4 w-4" /><span>No user assigned</span></div>
                 </td>
                 <td class="text-center"><input v-if="slot.voting" v-model="chairpersonSlotKey" type="radio" class="radio radio-primary radio-sm" :value="slot.key" :disabled="!editable || !assignedMember(slot)" :aria-label="`Make the ${slot.label || 'extra role'} member chairperson`"><span v-else class="text-base-content/30">—</span></td>
@@ -86,6 +89,7 @@ const roleAssignments = reactive({})
 const extraRoleSlots = ref([])
 let extraRoleSequence = 0
 const evaluation = ref(null)
+const committeeProgress = ref([])
 const configuration = ref({ demo_mode: false, minimum_committee_members: 4, allow_duplicate_committee_users: false })
 const message = ref('')
 const messageOk = ref(false)
@@ -102,6 +106,7 @@ const assignedMember = slot => eligibleMembers.value.find(member => member.key =
 const slotIsComplete = slot => Boolean(assignedMember(slot) && slot.label?.trim())
 const assignedSlots = computed(() => committeeRoleSlots.value.filter(slotIsComplete))
 const assignedRoleCount = computed(() => assignedSlots.value.length)
+const evaluationStarted = computed(() => Boolean(evaluation.value) && !['COMMITTEE_SETUP', 'COMMITTEE_APPOINTED'].includes(evaluation.value.status))
 const committeeReady = computed(() => {
   if (assignedRoleCount.value !== committeeRoleSlots.value.length || !chairpersonSlotKey.value) return false
   return assignedSlots.value.some(slot => slot.voting && slot.key === chairpersonSlotKey.value)
@@ -120,6 +125,18 @@ const committeeSourceDescription = computed(() => committeeSource.value === 'APP
 function roleMemberAlreadyAssigned(memberKey, currentSlotKey) {
   if (configuration.value.allow_duplicate_committee_users) return false
   return Object.entries(roleAssignments).some(([slotKey, assignedKey]) => slotKey !== currentSlotKey && assignedKey === memberKey)
+}
+
+function memberHasEvaluated(slot) {
+  const userId = assignedMember(slot)?.user_id
+  const progress = committeeProgress.value.find(member => member.user_id === userId && member.is_voting)
+  return Boolean(progress && progress.total_bids > 0 && progress.completed_bids >= progress.total_bids)
+}
+
+function slotRowClass(slot) {
+  if (!slotIsComplete(slot)) return 'bg-error/5'
+  if (!evaluationStarted.value || !slot.voting) return 'bg-success/5'
+  return memberHasEvaluated(slot) ? 'bg-success/5' : 'bg-error/5'
 }
 
 function onRoleAssignmentChanged() {
@@ -156,6 +173,7 @@ async function load() {
   }
   if (workspace.ok) {
     evaluation.value = workspace.data?.evaluation ?? null
+    committeeProgress.value = workspace.data?.committee ?? []
     configuration.value = workspace.data?.configuration ?? configuration.value
     for (const key of Object.keys(roleAssignments)) delete roleAssignments[key]
     extraRoleSlots.value = []
