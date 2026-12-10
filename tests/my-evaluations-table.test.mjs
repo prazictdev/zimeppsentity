@@ -12,14 +12,13 @@ test('My Evaluations table compiles', () => {
   assert.deepEqual(result.errors, []);
 });
 
-test('shows assigned evaluations in a searchable and filterable table', () => {
-  assert.ok(source.includes('<table class="table table-zebra">'));
-  assert.ok(source.includes('v-model="filters.search"'));
-  assert.ok(source.includes('v-model="filters.type"'));
-  assert.ok(source.includes('v-model="filters.status"'));
-  assert.ok(source.includes('v-for="item in filteredEvaluations"'));
-  assert.ok(source.includes('Tender number, title, method or role'));
-  assert.ok(source.includes('No evaluations match the current filters'));
+test('shows only the tender title, assignment date and action', () => {
+  assert.ok(source.includes('<table class="table">'));
+  assert.ok(source.includes('<th>Tender title</th>'));
+  assert.ok(source.includes('<th>Date assigned</th>'));
+  assert.ok(source.includes('v-for="item in evaluations"'));
+  assert.ok(source.includes('formatDate(item.assigned_at || item.updated_at)'));
+  assert.ok(!source.includes('v-model="filters.'));
   assert.ok(source.includes('Open evaluation'));
   assert.ok(source.includes("item.evaluation_type === 'LCS' || methodCode === 'LCS'"));
   assert.ok(source.includes('`/evaluations/least-cost-selection/${item.uuid}`'));
