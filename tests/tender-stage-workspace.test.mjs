@@ -7,6 +7,9 @@ import { resolveTenderLifecycle } from '../app/utils/tenderLifecycle.js';
 const pageUrl = new URL('../app/pages/tenders/[uuid]/index.vue', import.meta.url);
 const pageSource = fs.readFileSync(pageUrl, 'utf8');
 const { descriptor } = parse(pageSource);
+const awardPanelUrl = new URL('../app/components/tenders/AwardChallengePanel.vue', import.meta.url);
+const awardPanelSource = fs.readFileSync(awardPanelUrl, 'utf8');
+const { descriptor: awardPanelDescriptor } = parse(awardPanelSource);
 
 test('tender detail template compiles', () => {
   const result = compileTemplate({ source: descriptor.template.content, filename: pageUrl.pathname, id: 'tender-stage-workspace' });
@@ -67,4 +70,14 @@ test('loads the large tender specification only when its information tab is open
 test('does not show the ambiguous complete evaluation lifecycle action', () => {
   assert.ok(pageSource.includes("const hiddenStageActions = ['complete_evaluation']"));
   assert.equal(pageSource.includes("label: 'Complete evaluation'"), false);
+});
+
+test('implements the evaluated award recommendation on the award page', () => {
+  const result = compileTemplate({ source: awardPanelDescriptor.template.content, filename: awardPanelUrl.pathname, id: 'award-challenge-panel' });
+  assert.deepEqual(result.errors, []);
+  assert.ok(awardPanelSource.includes('Current evaluation recommendation'));
+  assert.ok(awardPanelSource.includes('result => result.recommended'));
+  assert.ok(awardPanelSource.includes('applyEvaluationRecommendation()'));
+  assert.ok(awardPanelSource.includes('Recommend award'));
+  assert.ok(awardPanelSource.includes("&& !award.value"));
 });

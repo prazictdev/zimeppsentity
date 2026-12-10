@@ -18,17 +18,29 @@
 
       <div v-if="loading" class="flex items-center gap-2 text-sm text-base-content/50"><span class="loading loading-spinner loading-sm" /> Loading award record…</div>
       <template v-else>
-        <form v-if="canDraftAward" class="grid gap-3 rounded-lg border border-base-200 p-4 sm:grid-cols-2" @submit.prevent="saveAward">
-          <label class="fieldset sm:col-span-2"><span class="fieldset-legend">Selected responsive bidder</span><select v-model.number="awardForm.supplier_bid_id" class="select select-bordered w-full" required @change="selectBidder"><option :value="null" disabled>Select a passed evaluated bid</option><option v-for="result in passedResults" :key="result.supplier_bid_id" :value="result.supplier_bid_id">#{{ result.rank }} — {{ result.supplier_bid?.company?.name || `Bid ${result.supplier_bid_id}` }} ({{ result.consensus_total_score }} points)</option></select></label>
+        <form v-if="canDraftAward" class="grid gap-4 rounded-lg border border-base-200 p-4 sm:grid-cols-2" @submit.prevent="saveAward">
+          <div v-if="recommendedResult" class="alert alert-success alert-soft items-start sm:col-span-2">
+            <Icon name="lucide:badge-check" class="mt-0.5 h-5 w-5 shrink-0" />
+            <div class="min-w-0">
+              <p class="font-semibold">Current evaluation recommendation</p>
+              <p class="text-sm">
+                {{ resultBidderName(recommendedResult) }}
+                <span v-if="recommendedResult.evaluated_amount != null"> · {{ formatMoney(recommendedResult.evaluated_amount, recommendedResult.currency_code || awardForm.currency_code) }}</span>
+              </p>
+              <p class="mt-1 text-xs opacity-70">This bidder was recommended by the completed evaluation. Confirm the amount and justification before recording the award recommendation.</p>
+            </div>
+          </div>
+
+          <label class="fieldset sm:col-span-2"><span class="fieldset-legend">Recommended responsive bidder</span><select v-model.number="awardForm.supplier_bid_id" class="select w-full" required @change="selectBidder"><option :value="null" disabled>Select a passed evaluated bid</option><option v-for="result in passedResults" :key="result.supplier_bid_id" :value="result.supplier_bid_id">#{{ result.rank }} — {{ resultBidderName(result) }} ({{ result.consensus_total_score }} points){{ result.recommended ? ' — Evaluation recommendation' : '' }}</option></select></label>
           <label class="fieldset"><span class="fieldset-legend">Evaluated amount</span><input v-model.number="awardForm.amount" type="number" min="0" step="0.01" class="input input-bordered w-full" required></label>
           <label class="fieldset"><span class="fieldset-legend">Currency</span><input v-model.trim="awardForm.currency_code" maxlength="3" class="input input-bordered w-full uppercase" required></label>
           <label class="fieldset sm:col-span-2"><span class="fieldset-legend">Evaluation recommendation and justification</span><textarea v-model.trim="awardForm.justification" class="textarea textarea-bordered min-h-28 w-full" required /></label>
-          <div class="flex justify-end sm:col-span-2"><button class="btn btn-primary" type="submit" :disabled="saving"><span v-if="saving" class="loading loading-spinner loading-sm" /> Save proposed award</button></div>
+          <div class="flex justify-end sm:col-span-2"><button class="btn btn-primary" type="submit" :disabled="saving"><span v-if="saving" class="loading loading-spinner loading-sm" /><Icon v-else name="lucide:award" class="h-4 w-4" /> Recommend award</button></div>
         </form>
 
         <div v-if="award" class="rounded-lg border border-base-200 bg-base-200/20 p-4">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div><p class="text-xs uppercase tracking-wide text-base-content/40">Recommended supplier</p><p class="text-lg font-semibold">{{ award.supplier_name }}</p><p class="font-mono text-sm">{{ formatMoney(award.amount, award.currency_code) }}</p></div>
+            <div><p class="text-xs font-medium text-base-content/50">Current award recommendation</p><p class="text-lg font-semibold">{{ award.supplier_name }}</p><p class="font-mono text-sm">{{ formatMoney(award.amount, award.currency_code) }}</p></div>
             <span class="badge badge-lg" :class="awardStatusClass">{{ pretty(award.status) }}</span>
           </div>
           <p class="mt-3 whitespace-pre-line text-sm">{{ award.justification }}</p>
@@ -74,14 +86,16 @@ const message = ref('')
 const messageOk = ref(true)
 const awardForm = reactive({ supplier_bid_id: null, supplier_company_id: null, supplier_name: '', amount: null, currency_code: 'USD', justification: '' })
 
-const canDraftAward = computed(() => ['EVALUATED', 'INTENTION_TO_AWARD'].includes(props.tender.status) && (!award.value || award.value.status === 'DRAFT'))
+const canDraftAward = computed(() => ['EVALUATED', 'INTENTION_TO_AWARD'].includes(props.tender.status) && !award.value)
 const hasOpenChallenge = computed(() => challenges.value.some(challenge => ['LODGED', 'UNDER_REVIEW', 'REFERRED'].includes(challenge.status)))
 const awardStatusClass = computed(() => award.value?.status === 'FINALIZED' ? 'badge-success' : award.value?.status === 'DRAFT' ? 'badge-warning' : 'badge-info')
 const passedResults = computed(() => evaluationResults.value.filter(result => result.passed))
+const recommendedResult = computed(() => passedResults.value.find(result => result.recommended) ?? null)
 
 function pretty(value) { return String(value || '—').replaceAll('_', ' ') }
 function formatDate(value) { return value ? new Date(value).toLocaleString('en-ZW', { dateStyle: 'medium', timeStyle: value.includes?.('T') ? 'short' : undefined }) : '—' }
 function formatMoney(value, currency) { const amount = Number(value); return Number.isFinite(amount) ? `${currency || 'USD'} ${amount.toLocaleString('en-ZW', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—' }
+function resultBidderName(result) { return result?.supplier_bid?.company?.name || `Bid ${result?.supplier_bid_id || '—'}` }
 
 function hydrateAward(value) {
   award.value = value
@@ -95,6 +109,17 @@ function selectBidder() {
   if (result?.evaluated_amount != null) awardForm.amount = Number(result.evaluated_amount)
 }
 
+function applyEvaluationRecommendation() {
+  const result = recommendedResult.value
+  if (!result || award.value) return
+
+  awardForm.supplier_bid_id = result.supplier_bid_id
+  selectBidder()
+  if (!awardForm.justification) {
+    awardForm.justification = result.consensus_notes || result.recommendation || 'Recommended following the completed evaluation and approved ranking.'
+  }
+}
+
 async function load() {
   loading.value = true
   try {
@@ -103,6 +128,7 @@ async function load() {
     challenges.value = (challengeResult.data.value?.data ?? []).map(challenge => ({ ...challenge, decision_status: 'CONCEDED', decision_text: '', remedy_text: '' }))
     evaluationResults.value = resultsResult.data.value?.data ?? []
     if (award.value?.supplier_company_id) awardForm.supplier_bid_id = evaluationResults.value.find(result => Number(result.supplier_bid?.company?.id) === Number(award.value.supplier_company_id))?.supplier_bid_id ?? null
+    applyEvaluationRecommendation()
   } finally { loading.value = false }
 }
 
@@ -117,7 +143,7 @@ async function perform(operation, successMessage) {
   } finally { saving.value = false }
 }
 
-async function saveAward() { const { supplier_bid_id: _supplierBidId, ...payload } = awardForm; await perform(() => saveTenderAward(props.tender.uuid, { ...payload, supplier_company_id: awardForm.supplier_company_id || null }), 'Proposed award saved.') }
+async function saveAward() { const { supplier_bid_id: _supplierBidId, ...payload } = awardForm; await perform(() => saveTenderAward(props.tender.uuid, { ...payload, supplier_company_id: awardForm.supplier_company_id || null }), 'Award recommendation recorded.') }
 async function publishAward() { await perform(() => publishTenderAward(props.tender.uuid), 'Proposed award issued and standstill started.') }
 async function finalizeAward() { await perform(() => finalizeTenderAward(props.tender.uuid), 'Final award confirmed.') }
 async function decide(challenge) { await perform(() => decideTenderChallenge(props.tender.uuid, challenge.uuid || challenge.id, { status: challenge.decision_status, decision: challenge.decision_text, remedy: challenge.remedy_text || null }), 'Challenge decision recorded.') }
