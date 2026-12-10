@@ -31,6 +31,10 @@ test('shortlisting and later decisions live in the tender workflow', () => {
   assert.ok(workflowPanel.includes('PMU financial review'))
   assert.ok(workflowPanel.includes('Accounting Officer decision'))
   assert.ok(tenderPage.includes('<TendersLcsWorkflowPanel'))
+  assert.ok(workflowPanel.includes("defineEmits(['updated', 'status'])"))
+  assert.ok(workflowPanel.includes("emit('status'"))
+  assert.ok(tenderPage.includes("@status=\"lcsEvaluationStatus = $event\""))
+  assert.ok(tenderPage.includes("'SHORTLISTING'"))
 })
 
 test('committee roles show whether the assigned voting user has evaluated', () => {

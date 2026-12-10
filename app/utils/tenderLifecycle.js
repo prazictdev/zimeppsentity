@@ -4,6 +4,7 @@ const STAGE_STATUS = {
   MARKET: ['PUBLISHED'],
   OPENING: ['SUBMISSIONS_CLOSED', 'OPENED'],
   EVALUATION: ['UNDER_EVALUATION'],
+  SHORTLISTING: ['UNDER_EVALUATION'],
   AWARD: ['EVALUATED', 'INTENTION_TO_AWARD', 'STANDSTILL', 'AWARDED'],
   CONTRACT: ['CONTRACTED', 'COMPLETED'],
 }
@@ -14,11 +15,12 @@ const icon = {
   MARKET: 'lucide:megaphone',
   OPENING: 'lucide:folder-open',
   EVALUATION: 'lucide:list-checks',
+  SHORTLISTING: 'lucide:list-filter',
   AWARD: 'lucide:trophy',
   CONTRACT: 'lucide:file-signature',
 }
 
-const stage = (key, label, summary) => ({ key, label, icon: icon[key], statuses: STAGE_STATUS[key], summary })
+const stage = (key, label, summary) => ({ key, label, icon: icon[key], statuses: STAGE_STATUS[key] ?? [], summary })
 
 const standardStages = ({ market = 'Published tender', opening = 'Bid opening', evaluation = 'Bid evaluation', award = 'Award process' } = {}) => [
   stage('PREPARATION', 'Preparation', 'Define the procurement method, requirements, bidding document, participation route and evaluation approach.'),
@@ -105,7 +107,20 @@ export function resolveTenderLifecycle({ procurementMethodCode, procurementMetho
   }
 
   if (['LCS', 'LEAST_COST_SELECTION'].includes(evaluationCode)) {
-    return { code: 'LCS', name: 'Competitive bidding · Least Cost Selection', stages: standardStages({ evaluation: 'Least-cost evaluation', award: 'Recommendation & award' }) }
+    return {
+      code: 'LCS',
+      name: 'Competitive bidding · Least Cost Selection',
+      stages: [
+        stage('PREPARATION', 'Preparation', 'Define the procurement method, requirements, bidding document, participation route and evaluation approach.'),
+        stage('GOVERNANCE', 'Review & approval', 'Reviewers and approvers validate the tender before it is released to the market.'),
+        stage('MARKET', 'Published tender', 'Manage bidder clarifications and addenda while submissions are open.'),
+        stage('OPENING', 'Bid opening', 'Open sealed responses through the controlled opening workflow.'),
+        stage('EVALUATION', 'Least-cost evaluation', 'Voting committee members complete and commit their individual compliance evaluations.'),
+        stage('SHORTLISTING', 'Shortlisting', 'The chairperson reviews the committed decisions, confirms responsive bidders and submits the shortlist.'),
+        stage('AWARD', 'Recommendation & award', 'Complete approvals, the intention to award, standstill and the final award decision.'),
+        stage('CONTRACT', 'Contract', 'Record the resulting contract and follow the procurement through completion.'),
+      ],
+    }
   }
 
   if (['LREB', 'LOWEST_EVALUATED_RESPONSIVE_BID'].includes(evaluationCode)) {

@@ -109,7 +109,7 @@
             </li>
           </ul>
 
-          <div v-if="currentStage.key === 'EVALUATION'" class="flex flex-col gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 sm:flex-row sm:items-center">
+          <div v-if="isEvaluationWorkspaceStage" class="flex flex-col gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 sm:flex-row sm:items-center">
             <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <Icon name="lucide:list-checks" class="h-5 w-5" />
             </div>
@@ -179,13 +179,13 @@
               {{ actionMeta[action]?.label ?? action }}
             </button>
           </div></div>
-          <p v-else-if="currentStage.key !== 'EVALUATION'" class="text-sm text-base-content/50">
+          <p v-else-if="!isEvaluationWorkspaceStage" class="text-sm text-base-content/50">
             No lifecycle actions are available to you at this stage.
           </p>
         </div>
       </section>
 
-      <div v-if="currentStage.key !== 'EVALUATION'" class="overflow-x-auto rounded-xl border border-base-200 bg-base-100 px-1">
+      <div v-if="!isEvaluationWorkspaceStage" class="overflow-x-auto rounded-xl border border-base-200 bg-base-100 px-1">
         <div role="tablist" aria-label="Tender workspace" class="tabs tabs-border w-max min-w-full flex-nowrap">
           <button
             v-for="tab in detailTabs"
@@ -204,7 +204,7 @@
       </div>
 
       <section
-        v-if="currentStage.key === 'EVALUATION' || activeTab === 'evaluation-committee'"
+        v-if="isEvaluationWorkspaceStage || activeTab === 'evaluation-committee'"
         aria-label="Evaluation committee assignment"
       >
         <template v-if="isLcs">
@@ -215,6 +215,7 @@
           <TendersLcsWorkflowPanel
             :tender="tender"
             @updated="refresh"
+            @status="lcsEvaluationStatus = $event"
           />
         </template>
 
@@ -742,6 +743,7 @@ const evaluationStructureReason = computed(() => evaluationStructure.value.reaso
     ? 'This below-threshold RFQ may be evaluated by one authorised PMU member.'
     : 'This procurement requires the statutory evaluation committee.'))
 const isLcs = computed(() => !usesRfqOfficerWorkflow.value && ['LCS', 'LEAST_COST_SELECTION'].includes(String(tender.value?.bidevaluationmethod?.code || tender.value?.evaluationcriterion?.code || '').toUpperCase()))
+const lcsEvaluationStatus = ref('')
 const evaluationMethodName = computed(() => tender.value?.bidevaluationmethod?.name || tender.value?.evaluationcriterion?.name || 'Not specified')
 const evaluationMethodCode = computed(() => tender.value?.bidevaluationmethod?.code || tender.value?.evaluationcriterion?.code || '')
 const lifecycleProfile = computed(() => resolveTenderLifecycle({
@@ -781,7 +783,7 @@ const detailTabs = computed(() => {
   if (currentStage.value.key === 'GOVERNANCE') return [overviewTab, historyTab, controlsTab]
   if (currentStage.value.key === 'MARKET' || publicationMonitor.value?.is_open === false) return [overviewTab, clarificationsTab, addendaTab, historyTab, controlsTab]
   if (currentStage.value.key === 'OPENING') return [overviewTab, historyTab, controlsTab]
-  if (currentStage.value.key === 'EVALUATION') return [...(isRfpEvaluationStage.value ? [{ key: 'evaluation', label: 'RFP evaluation', icon: 'lucide:list-checks' }] : []), ...(canAssignEvaluationCommittee.value ? [committee] : []), overviewTab, historyTab, controlsTab]
+  if (['EVALUATION', 'SHORTLISTING'].includes(currentStage.value.key)) return [...(isRfpEvaluationStage.value ? [{ key: 'evaluation', label: 'RFP evaluation', icon: 'lucide:list-checks' }] : []), ...(canAssignEvaluationCommittee.value ? [committee] : []), overviewTab, historyTab, controlsTab]
   if (currentStage.value.key === 'AWARD') return [awardTab, overviewTab, historyTab, controlsTab]
   return [overviewTab, historyTab, controlsTab]
 })
@@ -1014,11 +1016,19 @@ const STATUS_ORDER = [
   'CONTRACTED',
 ]
 
-const currentStage = computed(() => stageDefinitions.value.find(stage => stage.statuses.includes(
-  tender.value?.status === 'PUBLISHED' && publicationMonitor.value?.is_open === false ? 'SUBMISSIONS_CLOSED' : tender.value?.status,
-)) || {
+const lcsShortlistingStatuses = ['CHAIR_REVIEW', 'PMU_REVIEW', 'ACCOUNTING_OFFICER_REVIEW', 'SPOC_FEE_PENDING', 'SPOC_REVIEW', 'APPROVED']
+const lifecycleStageOverride = computed(() => isLcs.value
+  && tender.value?.status === 'UNDER_EVALUATION'
+  && lcsShortlistingStatuses.includes(lcsEvaluationStatus.value)
+  ? 'SHORTLISTING'
+  : '')
+const currentStage = computed(() => stageDefinitions.value.find(stage => stage.key === lifecycleStageOverride.value)
+  || stageDefinitions.value.find(stage => stage.statuses.includes(
+    tender.value?.status === 'PUBLISHED' && publicationMonitor.value?.is_open === false ? 'SUBMISSIONS_CLOSED' : tender.value?.status,
+  )) || {
   key: 'EXCEPTION', label: prettyStatus(tender.value?.status || 'Tender'), icon: 'lucide:triangle-alert', statuses: [], summary: 'Review the current tender status and available recovery or control actions.',
 })
+const isEvaluationWorkspaceStage = computed(() => ['EVALUATION', 'SHORTLISTING'].includes(currentStage.value.key))
 const currentStageNumber = computed(() => Math.max(1, stageDefinitions.value.findIndex(stage => stage.key === currentStage.value.key) + 1))
 const stageTrack = computed(() => {
   const currentIndex = STATUS_ORDER.indexOf(tender.value?.status)

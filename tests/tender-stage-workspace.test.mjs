@@ -19,7 +19,7 @@ test('organizes tender detail into stage-specific workspaces', () => {
   assert.ok(pageSource.includes('Current stage'));
   assert.ok(pageSource.includes('Actions for this stage'));
   assert.ok(pageSource.includes('defaultStageTab'));
-  assert.ok(pageSource.includes("currentStage.value.key === 'EVALUATION'"));
+  assert.ok(pageSource.includes("['EVALUATION', 'SHORTLISTING'].includes(currentStage.value.key)"));
   assert.deepEqual(stages.find(stage => stage.key === 'EVALUATION').statuses, ['UNDER_EVALUATION']);
   assert.deepEqual(stages.find(stage => stage.key === 'AWARD').statuses, ['EVALUATED', 'INTENTION_TO_AWARD', 'STANDSTILL', 'AWARDED']);
   assert.ok(pageSource.includes("const awardTab = { key: 'award', label: 'Award and standstill'"));
@@ -45,6 +45,9 @@ test('derives lifecycle labels from procurement and evaluation methods', () => {
 
   const competitive = resolveTenderLifecycle({ procurementMethodName: 'Competitive Bidding', evaluationMethodCode: 'LCS' });
   assert.equal(competitive.stages.find(stage => stage.key === 'EVALUATION').label, 'Least-cost evaluation');
+  assert.deepEqual(competitive.stages.map(stage => stage.key), ['PREPARATION', 'GOVERNANCE', 'MARKET', 'OPENING', 'EVALUATION', 'SHORTLISTING', 'AWARD', 'CONTRACT']);
+  assert.equal(competitive.stages.find(stage => stage.key === 'SHORTLISTING').label, 'Shortlisting');
+  assert.match(competitive.stages.find(stage => stage.key === 'SHORTLISTING').summary, /chairperson/i);
 
   for (const [code, expectedAward] of [['FBS', 'Recommendation & award'], ['CQS', 'Negotiation & award'], ['SSS', 'Negotiation & award']]) {
     const profile = resolveTenderLifecycle({ procurementMethodCode: 'RFP', evaluationMethodCode: code });

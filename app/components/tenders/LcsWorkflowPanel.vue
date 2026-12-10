@@ -85,7 +85,7 @@ import LcsFinancialReview from '~/components/LcsFinancialReview.vue'
 import { useLeastCostSelectionApi } from '~/features/least-cost-selection/api'
 
 const props = defineProps({ tender: { type: Object, required: true } })
-const emit = defineEmits(['updated'])
+const emit = defineEmits(['updated', 'status'])
 const api = useLeastCostSelectionApi()
 const workspace = ref(null)
 const saving = ref(false)
@@ -103,7 +103,10 @@ const humanize = value => String(value || '').replaceAll('_', ' ').toLowerCase()
 
 async function load() {
   const result = await api.workspace(props.tender.uuid)
-  if (result.ok) workspace.value = result.data
+  if (result.ok) {
+    workspace.value = result.data
+    emit('status', result.data?.evaluation?.status || '')
+  }
 }
 
 async function run(action, success) {
