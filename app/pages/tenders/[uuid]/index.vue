@@ -178,14 +178,7 @@
               {{ actionMeta[action]?.label ?? action }}
             </button>
           </div></div>
-          <div v-else-if="currentStage.key === 'EVALUATION' && canAssignEvaluationCommittee" class="rounded-lg border border-base-200 bg-base-200/25 p-3">
-            <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/45">Actions for this stage</p>
-            <button type="button" class="btn btn-primary" @click="openEvaluationCommittee">
-              <Icon name="lucide:user-plus" class="h-4 w-4" />
-              Assign evaluation committee
-            </button>
-          </div>
-          <p v-else class="text-sm text-base-content/50">
+          <p v-else-if="currentStage.key !== 'EVALUATION'" class="text-sm text-base-content/50">
             No lifecycle actions are available to you at this stage.
           </p>
         </div>
@@ -211,8 +204,6 @@
 
       <section
         v-if="currentStage.key === 'EVALUATION' || activeTab === 'evaluation-committee'"
-        ref="evaluationCommitteeSection"
-        class="scroll-mt-24"
         aria-label="Evaluation committee assignment"
       >
         <TendersLcsCommitteePanel
@@ -765,13 +756,6 @@ const destructiveActions = computed(() => availableActions.value.filter(action =
 const transitions = ref([])
 const requestedTab = ['overview', 'eoi', 'clarifications', 'addenda', 'history', 'controls', 'evaluation-committee', 'evaluation', 'award'].includes(String(route.query.tab)) ? String(route.query.tab) : ''
 const activeTab = ref(requestedTab)
-const evaluationCommitteeSection = ref(null)
-
-async function openEvaluationCommittee() {
-  activeTab.value = 'evaluation-committee'
-  await nextTick()
-  evaluationCommitteeSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
 
 const overviewTab = { key: 'overview', label: 'Tender information', icon: 'lucide:layout-dashboard' }
 const clarificationsTab = { key: 'clarifications', label: 'Clarifications', icon: 'lucide:messages-square' }
