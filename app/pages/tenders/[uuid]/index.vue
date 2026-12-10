@@ -124,22 +124,26 @@
             </button>
           </div>
 
-          <dl v-if="openingRecord" class="stats stats-vertical w-full rounded-xl border border-success/25 bg-success/5 sm:stats-horizontal">
-            <div class="stat min-w-0 px-4 py-3">
-              <dt class="stat-title flex items-center gap-2 text-sm text-base-content/70">
-                <Icon name="lucide:user-check" class="h-4 w-4 text-success" /> Opened by
-              </dt>
-              <dd class="stat-value mt-1 whitespace-normal text-lg font-semibold">{{ openerName }}</dd>
-              <dd v-if="openingRecord.opener?.email" class="stat-desc mt-1 text-sm">{{ openingRecord.opener.email }}</dd>
-            </div>
-            <div class="stat min-w-0 px-4 py-3">
-              <dt class="stat-title flex items-center gap-2 text-sm text-base-content/70">
-                <Icon name="lucide:calendar-clock" class="h-4 w-4 text-success" /> Opening time
-              </dt>
-              <dd class="stat-value mt-1 whitespace-normal text-lg font-semibold">{{ formatDateTime(openingRecord.opened_at) }}</dd>
-              <dd class="stat-desc mt-1 text-sm">{{ openingRecord.submission_count }} response{{ openingRecord.submission_count === 1 ? '' : 's' }} opened</dd>
-            </div>
-          </dl>
+          <div v-if="openingRecord" class="overflow-x-auto rounded-xl border border-success/25 bg-success/5">
+            <table class="table table-sm">
+              <thead>
+                <tr>
+                  <th>Opened by</th>
+                  <th>Email</th>
+                  <th>Opening time</th>
+                  <th class="text-right">Responses opened</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="font-semibold"><Icon name="lucide:user-check" class="mr-2 inline h-4 w-4 text-success" />{{ openerName }}</td>
+                  <td>{{ openingRecord.opener?.email || '—' }}</td>
+                  <td><Icon name="lucide:calendar-clock" class="mr-2 inline h-4 w-4 text-success" />{{ formatDateTime(openingRecord.opened_at) }}</td>
+                  <td class="text-right font-semibold tabular-nums">{{ openingRecord.submission_count ?? 0 }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
           <dl v-if="publicationMonitor?.is_open" class="stats stats-vertical w-full rounded-xl border border-info/25 bg-info/5 sm:stats-horizontal">
             <div class="stat min-w-0 px-4 py-3">
@@ -176,7 +180,7 @@
           </div></div>
           <div v-else-if="currentStage.key === 'EVALUATION' && canAssignEvaluationCommittee" class="rounded-lg border border-base-200 bg-base-200/25 p-3">
             <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/45">Actions for this stage</p>
-            <button type="button" class="btn btn-primary" @click="activeTab = 'evaluation-committee'">
+            <button type="button" class="btn btn-primary" @click="openEvaluationCommittee">
               <Icon name="lucide:user-plus" class="h-4 w-4" />
               Assign evaluation committee
             </button>
@@ -187,7 +191,7 @@
         </div>
       </section>
 
-      <div class="overflow-x-auto rounded-xl border border-base-200 bg-base-100 px-1">
+      <div v-if="currentStage.key !== 'EVALUATION'" class="overflow-x-auto rounded-xl border border-base-200 bg-base-100 px-1">
         <div role="tablist" aria-label="Tender workspace" class="tabs tabs-border w-max min-w-full flex-nowrap">
           <button
             v-for="tab in detailTabs"
@@ -205,21 +209,28 @@
         </div>
       </div>
 
-      <TendersLcsCommitteePanel
-        v-if="activeTab === 'evaluation-committee' && isLcs"
-        :tender="tender"
-        @updated="refresh"
-      />
+      <section
+        v-if="currentStage.key === 'EVALUATION' || activeTab === 'evaluation-committee'"
+        ref="evaluationCommitteeSection"
+        class="scroll-mt-24"
+        aria-label="Evaluation committee assignment"
+      >
+        <TendersLcsCommitteePanel
+          v-if="isLcs"
+          :tender="tender"
+          @updated="refresh"
+        />
 
-      <TendersCommitteePanel
-        v-else-if="activeTab === 'evaluation-committee' && !isLcs && !usesRfqOfficerWorkflow"
-        :tender="tender"
-      />
+        <TendersCommitteePanel
+          v-else-if="!usesRfqOfficerWorkflow"
+          :tender="tender"
+        />
 
-      <TendersRfqCommitteePanel
-        v-else-if="activeTab === 'evaluation-committee' && usesRfqOfficerWorkflow"
-        :tender="tender"
-      />
+        <TendersRfqCommitteePanel
+          v-else
+          :tender="tender"
+        />
+      </section>
 
       <TendersClarificationsPanel
         v-if="activeTab === 'clarifications'"
@@ -754,6 +765,13 @@ const destructiveActions = computed(() => availableActions.value.filter(action =
 const transitions = ref([])
 const requestedTab = ['overview', 'eoi', 'clarifications', 'addenda', 'history', 'controls', 'evaluation-committee', 'evaluation', 'award'].includes(String(route.query.tab)) ? String(route.query.tab) : ''
 const activeTab = ref(requestedTab)
+const evaluationCommitteeSection = ref(null)
+
+async function openEvaluationCommittee() {
+  activeTab.value = 'evaluation-committee'
+  await nextTick()
+  evaluationCommitteeSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 const overviewTab = { key: 'overview', label: 'Tender information', icon: 'lucide:layout-dashboard' }
 const clarificationsTab = { key: 'clarifications', label: 'Clarifications', icon: 'lucide:messages-square' }
