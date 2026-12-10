@@ -62,6 +62,7 @@
 <script setup>
 const props = defineProps({
   planUuid: { type: String, required: true },
+  exemptionUuid: { type: String, default: null },
   supplementUuid: { type: String, default: null },
   disabled: { type: Boolean, default: false },
 })
@@ -105,9 +106,11 @@ async function loadIntoDraft() {
   try {
     const body = new FormData()
     body.append('file', file.value)
-    const endpoint = props.supplementUuid
-      ? `/api/v1/annual-procurement-plans/${props.planUuid}/supplements/${props.supplementUuid}/items/import-preview`
-      : `/api/v1/annual-procurement-plans/${props.planUuid}/items/import-preview`
+    const endpoint = props.exemptionUuid
+      ? `/api/v1/exemptions/${props.exemptionUuid}/items/import-preview`
+      : (props.supplementUuid
+          ? `/api/v1/annual-procurement-plans/${props.planUuid}/supplements/${props.supplementUuid}/items/import-preview`
+          : `/api/v1/annual-procurement-plans/${props.planUuid}/items/import-preview`)
     const response = await client(endpoint, {
       method: 'POST',
       body,
@@ -127,14 +130,17 @@ async function downloadTemplate() {
   if (downloadingTemplate.value) return
   downloadingTemplate.value = true
   try {
-    const blob = await client(`/api/v1/annual-procurement-plans/${props.planUuid}/items/template`, {
+    const endpoint = props.exemptionUuid
+      ? `/api/v1/exemptions/${props.exemptionUuid}/items/template`
+      : `/api/v1/annual-procurement-plans/${props.planUuid}/items/template`
+    const blob = await client(endpoint, {
       method: 'GET',
       responseType: 'blob',
     })
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = 'annualprocurementplan_items_template.xlsx'
+    anchor.download = props.exemptionUuid ? 'exemption_items_template.xlsx' : 'annualprocurementplan_items_template.xlsx'
     document.body.appendChild(anchor)
     anchor.click()
     anchor.remove()

@@ -29,7 +29,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button class="btn btn-primary btn-sm" :disabled="submitting || !ready" @click="openAddItems"><Icon name="lucide:plus" />Add items</button>
-            <AnnualprocurementplansItemImport :plan-uuid="planUuid" :supplement-uuid="supplementUuid" :disabled="submitting || matching || !ready" @imported="importRows" />
+            <AnnualprocurementplansItemImport :plan-uuid="planUuid" :exemption-uuid="exemptionUuid" :supplement-uuid="supplementUuid" :disabled="submitting || matching || !ready" @imported="importRows" />
             <button class="btn btn-outline btn-sm" :disabled="submitting" @click="fullscreenOpen ? closeFullscreen() : openFullscreen()"><Icon :name="fullscreenOpen ? 'lucide:minimize-2' : 'lucide:maximize-2'" />{{ fullscreenOpen ? 'Exit full screen' : 'Full screen' }}</button>
             <button class="btn btn-ghost btn-sm text-error hover:bg-error/10" :disabled="submitting || !ready || !unsavedRows.length" title="Delete all items that have not been uploaded" @click="openDeleteAll"><Icon name="lucide:trash-2" />Delete draft</button>
           </div>
@@ -59,8 +59,12 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button v-if="workflowStep === 2" class="btn btn-outline btn-sm" :disabled="submitting || matching || !ready" @click="runServerMatching(rows)"><span v-if="matching" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:sparkles" />{{ matching ? 'Matching…' : `Match ${unclassifiedRows} UNSPSC` }}</button>
-              <button v-if="workflowStep === 3" class="btn btn-primary btn-sm" :disabled="submitting || !ready" @click="openUploadDialog"><Icon name="lucide:cloud-upload" />Upload {{ rows.length }} {{ rows.length === 1 ? 'item' : 'items' }}</button>
+              <button class="btn btn-primary btn-sm" :disabled="submitting || !ready || workflowStep !== 3" @click="openUploadDialog"><Icon name="lucide:cloud-upload" />Upload {{ rows.length }} {{ rows.length === 1 ? 'item' : 'items' }}</button>
             </div>
+          </div>
+          <div v-if="uploadReadinessMessage" class="alert alert-warning alert-soft mt-3 py-2 text-sm" role="status">
+            <Icon name="lucide:info" />
+            <span>{{ uploadReadinessMessage }}</span>
           </div>
         <fieldset :disabled="submitting" :class="['mt-3 min-h-0 min-w-0 flex-1 overflow-auto rounded-xl border border-base-300', fullscreenOpen ? 'h-full' : 'max-h-[65vh]']">
           <table class="item-grid table table-sm">
@@ -191,6 +195,13 @@ const workflowStep = computed(() => {
   if (!rows.value.length || detailIncompleteRows.value) return 1;
   if (unclassifiedRows.value) return 2;
   return 3;
+});
+const uploadReadinessMessage = computed(() => {
+  if (workflowStep.value === 1) return exemptionMode.value
+    ? 'Complete every required item detail and configure the exemption grounds before uploading.'
+    : 'Complete every required item detail before uploading.';
+  if (workflowStep.value === 2) return 'Assign a UNSPSC commodity to every item before uploading.';
+  return '';
 });
 const unsavedRows = computed(() => rows.value.filter(row => !row._sent));
 const emptyGridMessage = computed(() => {
@@ -352,6 +363,7 @@ async function importRows(importedRows, warnings = []) {
   saveDraft();
 }
 function unspscEndpoint(action) {
+  if (exemptionMode.value) return `/api/v1/exemptions/${props.exemptionUuid}/items/${action}`;
   return supplementMode.value
     ? `/api/v1/annual-procurement-plans/${props.planUuid}/supplements/${props.supplementUuid}/items/${action}`
     : `/api/v1/annual-procurement-plans/${props.planUuid}/items/${action}`;

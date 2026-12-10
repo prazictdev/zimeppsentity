@@ -92,9 +92,8 @@ test('grid component compiles and adds local rows, selects UNSPSC, and restores 
   assert.deepEqual(template.errors, []);
   assert.match(componentSource, />Add items &amp; details<\/li>/);
   assert.match(componentSource, />Match UNSPSC<\/li>/);
-  assert.match(componentSource, />NSPL validation<\/li>/);
-  assert.match(componentSource, /workflowStep >= 4[^\n]+>Upload to plan<\/li>/);
-  assert.match(componentSource, /detailIncompleteRows\.value\) return 1;[\s\S]+if \(unclassifiedRows\.value\) return 2;[\s\S]+if \(nsplUnvalidatedRows\.value\) return 3;[\s\S]+return 4;/);
+  assert.match(componentSource, /workflowStep >= 3[^\n]+>Upload<\/li>/);
+  assert.match(componentSource, /detailIncompleteRows\.value\) return 1;[\s\S]+if \(unclassifiedRows\.value\) return 2;[\s\S]+return 3;/);
   assert.match(componentSource, /ref="addItemsDialog" class="modal"/);
   assert.match(componentSource, /<button class="btn btn-primary btn-sm"[^>]+@click="openAddItems"[\s\S]*?<AnnualprocurementplansItemImport/);
   const addItemsDialog = componentSource.match(/<dialog ref="addItemsDialog"[\s\S]*?<\/dialog>/)?.[0] ?? '';
@@ -162,12 +161,8 @@ test('grid component compiles and adds local rows, selects UNSPSC, and restores 
   assert.equal(vm.workflowStep.value, 2);
   vm.rows.value.forEach(draftRow => { draftRow.unspsc_id = 9; });
   assert.equal(vm.workflowStep.value, 3);
-  vm.validateNsplReadiness();
-  assert.equal(vm.workflowStep.value, 4);
   vm.rows.value[0].unit_cost = 25;
   assert.equal(vm.workflowStep.value, 3);
-  vm.validateNsplReadiness();
-  assert.equal(vm.workflowStep.value, 4);
   assert.equal(module.leaveGuard(), true);
   vm.submitting.value = true;
   assert.equal(module.leaveGuard(), false);
@@ -212,6 +207,18 @@ test('downloads the Excel template for the current plan so entity lookups stay s
   const source = fs.readFileSync(new URL('../app/components/annualprocurementplans/itemImport.vue', import.meta.url), 'utf8');
   assert.match(source, /annual-procurement-plans\/\$\{props\.planUuid\}\/items\/template/);
   assert.doesNotMatch(source, /client\('\/api\/v1\/annual-procurement-plans\/items\/template'/);
+});
+
+test('uses exemption-scoped import and UNSPSC helpers and keeps upload visible until ready', () => {
+  const gridSource = fs.readFileSync(new URL('../app/components/annualprocurementplans/itemAdd.vue', import.meta.url), 'utf8');
+  const importSource = fs.readFileSync(new URL('../app/components/annualprocurementplans/itemImport.vue', import.meta.url), 'utf8');
+
+  assert.match(gridSource, /exemptions\/\$\{props\.exemptionUuid\}\/items\/\$\{action\}/);
+  assert.match(gridSource, /:exemption-uuid="exemptionUuid"/);
+  assert.match(gridSource, /:disabled="submitting \|\| !ready \|\| workflowStep !== 3"/);
+  assert.doesNotMatch(gridSource, /v-if="workflowStep === 3" class="btn btn-primary btn-sm"/);
+  assert.match(importSource, /exemptions\/\$\{props\.exemptionUuid\}\/items\/import-preview/);
+  assert.match(importSource, /exemptions\/\$\{props\.exemptionUuid\}\/items\/template/);
 });
 
 test('does not render exemption-dependent dialogs before the application loads', () => {
