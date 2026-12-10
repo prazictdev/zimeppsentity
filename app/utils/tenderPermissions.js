@@ -1,10 +1,10 @@
 /** Tender permission names — keep in sync with `Modules\Admin\Support\TenderPermissions`. */
 
 export const TENDER_PERMISSIONS = {
-  access: 'can.access.tenders',
-  add: 'can.add.tenders',
-  edit: 'can.edit.tenders',
-  delete: 'can.delete.tenders',
-  review: 'can.review.tenders',
-  approve: 'can.approve.tenders',
+  access: 'can.access.petenders',
+  add: 'can.add.petenders',
+  edit: 'can.edit.petenders',
+  delete: 'can.delete.petenders',
+  review: 'can.review.petenders',
+  approve: 'can.approve.petenders',
 }

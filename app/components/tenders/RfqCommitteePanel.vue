@@ -8,7 +8,7 @@
           </div>
           <div>
             <h2 class="font-semibold">RFQ evaluation structure</h2>
-            <p class="text-sm text-base-content/60">This method uses a controlled officer workflow instead of a formal bid evaluation committee.</p>
+            <p class="text-sm text-base-content/60">A below-threshold RFQ uses a controlled PMU officer workflow instead of a formal bid evaluation committee.</p>
           </div>
         </div>
         <NuxtLink v-if="canUseWorkflow" to="/evaluations" class="btn btn-outline btn-sm"><Icon name="lucide:clipboard-check" class="h-4 w-4" /> My Evaluations</NuxtLink>
@@ -19,7 +19,7 @@
       <template v-else>
         <div class="alert alert-info py-3">
           <Icon name="lucide:info" class="h-5 w-5" />
-          <span class="text-sm">No standing committee is appointed for an RFQ. Separation of duties is enforced through evaluator, reviewer and approver assignments.</span>
+          <span class="text-sm">An authorised PMU member may evaluate this below-threshold RFQ. Separation of duties is enforced through evaluator, reviewer and approver assignments.</span>
         </div>
 
         <div class="grid gap-3 lg:grid-cols-3">

@@ -53,7 +53,7 @@ definePageMeta({
 
 useHead({ title: 'Edit Tender' })
 
-const { guardPage } = useCheckPermission('tenders')
+const { guardPage } = useCheckPermission('petenders')
 
 const route = useRoute()
 const uuid = String(route.params.uuid)
@@ -84,7 +84,7 @@ function onSaved() {
 }
 
 onMounted(async () => {
-  await guardPage('can.edit.tenders', 'You do not have permission to edit tenders.')
+  await guardPage('can.edit.petenders', 'You do not have permission to edit tenders.')
   await load()
 })
 </script>

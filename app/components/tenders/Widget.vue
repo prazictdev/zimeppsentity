@@ -189,7 +189,7 @@
 </template>
 
 <script setup>
-const { canAccess, canAdd, canEdit, canDelete } = useCheckPermission('tenders')
+const { canAccess, canAdd, canEdit, canDelete } = useCheckPermission('petenders')
 
 const year = new Date().getFullYear()
 const page = ref(1)

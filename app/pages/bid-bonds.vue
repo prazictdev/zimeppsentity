@@ -18,6 +18,7 @@
 <script setup>
 definePageMeta({ layout: 'default' })
 const api = useBidBondManagement()
+const { canAccess, guardPage } = useCheckPermission('bidbonds')
 const tenders = ref([]), loading = ref(true), error = ref(''), message = ref(''), extending = ref('')
 async function load() { loading.value = true; const result = await api.list(1); loading.value = false; if (!result.ok) return void (error.value = result.error); tenders.value = result.data?.data?.data ?? [] }
 async function requestExtension(tender) { extending.value = tender.uuid; error.value = ''; message.value = ''; const result = await api.extend(tender.uuid); extending.value = ''; if (!result.ok) return void (error.value = result.error); message.value = result.data?.message || 'Extension requested.'; await load() }
@@ -27,6 +28,14 @@ const date = value => value ? new Date(value).toLocaleDateString('en-ZW', { date
 const label = value => String(value || '—').replaceAll('_', ' ').toLowerCase().replace(/^./, letter => letter.toUpperCase())
 const maturityText = days => days < 0 ? `${Math.abs(days)} day(s) overdue` : `${days} day(s) remaining`
 const maturityClass = status => status === 'MATURED' ? 'badge-error' : status === 'DUE_SOON' ? 'badge-warning' : 'badge-success'
-onMounted(load)
+onMounted(async () => {
+  if (!canAccess.value) {
+    await guardPage()
+    await navigateTo('/dashboard')
+    return
+  }
+
+  await load()
+})
 useHead({ title: 'Bid-bond Management' })
 </script>

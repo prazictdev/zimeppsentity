@@ -23,7 +23,7 @@
 <script setup>
 definePageMeta({ layout: 'default', sanctum: { authOnly: true } })
 useHead({ title: 'Tender awards' })
-const { canAccess } = useCheckPermission('tenders')
+const { canAccess } = useCheckPermission('petenders')
 const { getAwardTenders } = useTenderHelper()
 const currentYear = new Date().getFullYear()
 const yearOptions = Array.from({ length: 5 }, (_, index) => currentYear - 2 + index)

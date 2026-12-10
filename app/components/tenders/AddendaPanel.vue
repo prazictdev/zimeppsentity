@@ -593,7 +593,7 @@ const {
   downloadAddendumAttachment,
 } = useTenderHelper()
 const { uploadFile } = useDocmanUpload()
-const { canAdd, canEdit, canDelete } = useCheckPermission('tenders')
+const { canAdd, canEdit, canDelete } = useCheckPermission('petenders')
 const isEoiScope = computed(() => props.scope === 'EOI')
 
 const addenda = ref([])

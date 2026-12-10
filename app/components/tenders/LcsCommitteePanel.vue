@@ -21,14 +21,26 @@
           <label v-for="member in eligibleMembers" :key="member.key" class="rounded-xl border p-3" :class="selectedMembers.includes(member.key) ? 'border-primary bg-primary/5' : 'border-base-200'">
             <div class="flex items-start gap-3">
               <input v-model="selectedMembers" type="checkbox" class="checkbox checkbox-primary mt-1" :value="member.key" :disabled="!editable">
-              <div class="min-w-0 flex-1"><div class="flex items-center gap-2"><p class="truncate font-medium">{{ member.name }}</p><span class="badge badge-ghost badge-xs">{{ member.source === 'plan' ? 'Plan roster' : 'Manual' }}</span></div><p class="truncate text-xs text-base-content/50">{{ member.email }}</p><label v-if="selectedMembers.includes(member.key)" class="mt-2 flex items-center gap-2 text-xs"><input v-model.number="chairpersonUserId" type="radio" class="radio radio-primary radio-xs" :value="member.user_id" :disabled="!editable">Chairperson</label></div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2"><p class="truncate font-medium">{{ member.name }}</p><span class="badge badge-ghost badge-xs">{{ member.source === 'plan' ? 'Plan roster' : 'Entity user' }}</span></div>
+                <p class="truncate text-xs text-base-content/50">{{ member.email }}</p>
+                <template v-if="selectedMembers.includes(member.key)">
+                  <select v-model="memberRoles[member.user_id]" class="select select-sm mt-3 w-full" :disabled="!editable">
+                    <option value="" disabled>Select statutory role</option>
+                    <option v-for="role in statutoryRoles" :key="role.value" :value="role.value">{{ role.label }}</option>
+                  </select>
+                  <label v-if="memberRoles[member.user_id] !== 'PMU'" class="mt-2 flex items-center gap-2 text-xs"><input v-model.number="chairpersonUserId" type="radio" class="radio radio-primary radio-xs" :value="member.user_id" :disabled="!editable">Chairperson</label>
+                </template>
+              </div>
             </div>
           </label>
         </div>
 
-        <div v-if="evaluation?.status === 'COMMITTEE_APPOINTED'" class="alert alert-success"><Icon name="lucide:circle-check" class="h-5 w-5" /><div><p class="font-semibold">Committee appointed</p><p class="text-sm">Members were notified by email and can find this tender under My Evaluations. The Start Evaluation action is now available.</p></div></div>
+        <div role="alert" class="alert alert-info text-sm"><Icon name="lucide:scale" class="h-5 w-5" /><span>Required composition: one non-voting PMU adviser and at least three voting members, including user department or technical expertise, finance, and one additional appropriate expert.</span></div>
 
-        <div v-if="editable && eligibleMembers.length" class="flex justify-end"><button class="btn btn-primary" :disabled="saving || selectedMembers.length < minimumMembers || !chairpersonUserId" @click="appoint"><span v-if="saving" class="loading loading-spinner loading-sm" /><Icon v-else name="lucide:user-check" class="h-4 w-4" />{{ evaluation?.status === 'COMMITTEE_APPOINTED' ? 'Update committee' : 'Appoint committee' }}</button></div>
+        <div v-if="evaluation && evaluation.status !== 'COMMITTEE_SETUP'" role="alert" class="alert alert-success"><Icon name="lucide:circle-check" class="h-5 w-5" /><div><p class="font-semibold">Committee appointed</p><p class="text-sm">Members were notified and this tender is now available on each member’s My Evaluations page.</p></div></div>
+
+        <div v-if="editable && eligibleMembers.length" class="flex justify-end"><button class="btn btn-primary" :disabled="saving || !committeeReady" @click="appoint"><span v-if="saving" class="loading loading-spinner loading-sm" /><Icon v-else name="lucide:user-check" class="h-4 w-4" />Appoint committee</button></div>
       </template>
     </div>
   </section>
@@ -40,17 +52,39 @@ import { useLeastCostSelectionApi } from '~/features/least-cost-selection/api'
 const props = defineProps({ tender: { type: Object, required: true } })
 const emit = defineEmits(['updated'])
 const api = useLeastCostSelectionApi()
+const { can } = useCheckPermission('petenders')
 const loading = ref(true)
 const saving = ref(false)
 const eligibleMembers = ref([])
 const selectedMembers = ref([])
 const chairpersonUserId = ref(null)
+const memberRoles = reactive({})
 const evaluation = ref(null)
-const configuration = ref({ demo_mode: false, minimum_committee_members: 3 })
+const configuration = ref({ demo_mode: false, minimum_committee_members: 4 })
 const message = ref('')
 const messageOk = ref(false)
-const minimumMembers = computed(() => configuration.value.minimum_committee_members ?? 3)
-const editable = computed(() => props.tender.status === 'UNDER_EVALUATION' && (!evaluation.value || ['COMMITTEE_SETUP', 'COMMITTEE_APPOINTED'].includes(evaluation.value.status)))
+const minimumMembers = computed(() => configuration.value.minimum_committee_members ?? 4)
+const statutoryRoles = [
+  { value: 'USER_DEPARTMENT', label: 'User department / requirements (voting)' },
+  { value: 'TECHNICAL', label: 'Technical expert (voting)' },
+  { value: 'FINANCE', label: 'Finance officer (voting)' },
+  { value: 'LEGAL', label: 'Legal expertise (voting)' },
+  { value: 'COMMERCIAL', label: 'Commercial expertise (voting)' },
+  { value: 'PMU', label: 'PMU adviser (non-voting)' },
+]
+const committeeReady = computed(() => {
+  if (selectedMembers.value.length < minimumMembers.value || !chairpersonUserId.value) return false
+  const selected = eligibleMembers.value.filter(member => selectedMembers.value.includes(member.key))
+  const roles = selected.map(member => memberRoles[member.user_id])
+  if (roles.some(role => !role)) return false
+  if (configuration.value.demo_mode) return true
+  return roles.filter(role => role === 'PMU').length === 1
+    && roles.filter(role => role !== 'PMU').length >= 3
+    && roles.includes('FINANCE')
+    && roles.some(role => ['USER_DEPARTMENT', 'TECHNICAL'].includes(role))
+    && memberRoles[chairpersonUserId.value] !== 'PMU'
+})
+const editable = computed(() => can('can.assign.evaluationcommittees') && props.tender.status === 'UNDER_EVALUATION' && (!evaluation.value || ['COMMITTEE_SETUP', 'COMMITTEE_APPOINTED'].includes(evaluation.value.status)))
 const committeeSource = ref('ENTITY')
 const committeeSourceDescription = computed(() => committeeSource.value === 'APP'
   ? 'Select members from the evaluation committee attached to the approved Annual Procurement Plan.'
@@ -72,6 +106,7 @@ async function load() {
     configuration.value = workspace.data?.configuration ?? configuration.value
     selectedMembers.value = (workspace.data?.committee ?? []).map(member => member.evaluationcommittee_id ? `roster:${member.evaluationcommittee_id}` : `user:${member.user_id}`)
     chairpersonUserId.value = (workspace.data?.committee ?? []).find(member => member.is_chairperson)?.user_id ?? null
+    for (const member of workspace.data?.committee ?? []) memberRoles[member.user_id] = member.expertise_area || ''
   }
   loading.value = false
 }
@@ -84,6 +119,7 @@ async function appoint() {
     member_ids: selected.filter(member => member.source === 'plan').map(member => member.roster_id),
     user_ids: selected.filter(member => member.source === 'manual').map(member => member.user_id),
     chairperson_user_id: chairpersonUserId.value,
+    member_roles: Object.fromEntries(selected.map(member => [member.user_id, memberRoles[member.user_id]])),
   })
   messageOk.value = result.ok
   message.value = result.ok ? 'Committee appointed and notification emails sent.' : result.error

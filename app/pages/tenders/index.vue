@@ -152,7 +152,7 @@
 definePageMeta({ layout: 'default', sanctum: { authOnly: true } })
 useHead({ title: 'Tender register' })
 
-const { canAccess, canAdd, canEdit, canDelete } = useCheckPermission('tenders')
+const { canAccess, canAdd, canEdit, canDelete } = useCheckPermission('petenders')
 const { getTenderSummary, getTenders, deleteTender } = useTenderHelper()
 const { getProcurementMethods } = useAnnualprocurementplanHelper()
 const route = useRoute()

@@ -202,7 +202,7 @@ const isConsultancy = computed(() => props.tender.procurementgroup?.code === 'CO
 const selectionApproved = computed(() => Boolean(props.tender.selection_method_approved_at))
 const shortlistApproved = computed(() => Boolean(props.tender.shortlist_approved_at))
 const canApproveSelection = computed(() => can('can.approve.consultancyselectionmethods'))
-const canApproveShortlist = computed(() => can('can.approve.tenders'))
+const canApproveShortlist = computed(() => can('can.approve.petenders'))
 const financialWeight = computed(() => form.criteria.filter(criterion => criterion.stage === 'FINANCIAL').reduce((sum, criterion) => sum + Number(criterion.weight || 0), 0))
 const technicalWeight = computed(() => form.criteria.filter(criterion => criterion.stage === 'TECHNICAL').reduce((sum, criterion) => sum + Number(criterion.weight || 0), 0))
 const availableCriteria = computed(() => criteriaCatalogue.value.filter(candidate => !form.criteria.some(criterion => Number(criterion.evaluationcriterion_id) === Number(candidate.id))))

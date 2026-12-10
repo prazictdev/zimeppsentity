@@ -108,15 +108,20 @@
             </li>
           </ul>
 
-          <div v-if="currentStage.key === 'EVALUATION'" class="flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
+          <div v-if="currentStage.key === 'EVALUATION'" class="flex flex-col gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 sm:flex-row sm:items-center">
             <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <Icon name="lucide:list-checks" class="h-5 w-5" />
             </div>
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1">
               <p class="text-xs font-semibold uppercase tracking-wide text-base-content/50">Evaluation method</p>
               <p class="mt-0.5 font-semibold">{{ evaluationMethodName }}</p>
               <p v-if="evaluationMethodCode" class="text-xs text-base-content/60">{{ evaluationMethodCode }}</p>
+              <p class="mt-1 text-xs text-base-content/65">{{ evaluationStructureReason }}</p>
             </div>
+            <button type="button" class="btn btn-outline btn-sm shrink-0" @click="evaluationLawDialog?.showModal()">
+              <Icon name="lucide:scale" class="h-4 w-4" />
+              Why this structure?
+            </button>
           </div>
 
           <dl v-if="openingRecord" class="stats stats-vertical w-full rounded-xl border border-success/25 bg-success/5 sm:stats-horizontal">
@@ -169,6 +174,13 @@
               {{ actionMeta[action]?.label ?? action }}
             </button>
           </div></div>
+          <div v-else-if="currentStage.key === 'EVALUATION' && canAssignEvaluationCommittee" class="rounded-lg border border-base-200 bg-base-200/25 p-3">
+            <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/45">Actions for this stage</p>
+            <button type="button" class="btn btn-primary" @click="activeTab = 'evaluation-committee'">
+              <Icon name="lucide:user-plus" class="h-4 w-4" />
+              Assign evaluation committee
+            </button>
+          </div>
           <p v-else class="text-sm text-base-content/50">
             No lifecycle actions are available to you at this stage.
           </p>
@@ -200,12 +212,12 @@
       />
 
       <TendersCommitteePanel
-        v-else-if="activeTab === 'evaluation-committee' && !isRfq"
+        v-else-if="activeTab === 'evaluation-committee' && !isLcs && !usesRfqOfficerWorkflow"
         :tender="tender"
       />
 
       <TendersRfqCommitteePanel
-        v-else-if="activeTab === 'evaluation-committee' && isRfq"
+        v-else-if="activeTab === 'evaluation-committee' && usesRfqOfficerWorkflow"
         :tender="tender"
       />
 
@@ -413,7 +425,7 @@
               </summary>
               <div class="collapse-content">
                 <p v-if="!detailsLoading && technicalQuestions.length === 0 && technicalProducts.length === 0" class="py-2 text-sm text-base-content/50">
-                  No technical eligibility questions.
+                  No technical requirements have been added.
                 </p>
                 <div v-if="technicalLegacyGroups.length" class="mb-3 space-y-3">
                   <section v-for="group in technicalLegacyGroups" :key="group.key" class="overflow-hidden rounded-xl border border-base-200"><div class="border-b border-base-200 bg-base-200/50 px-4 py-3 font-semibold">{{ group.title }}</div><ol class="list-decimal space-y-2 p-4 pl-9"><li v-for="q in group.questions" :key="q.id" class="text-sm">{{ q.question }}<span class="ml-2 badge badge-ghost badge-xs">{{ prettyType(q.response_type) }}</span></li></ol></section>
@@ -529,6 +541,67 @@
       </div>
     </template>
 
+    <dialog ref="evaluationLawDialog" class="modal">
+      <div class="modal-box max-w-3xl">
+        <div class="flex items-start gap-3">
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Icon name="lucide:scale" class="h-5 w-5" />
+          </div>
+          <div>
+            <h3 class="text-lg font-bold">Why this evaluation structure?</h3>
+            <p class="mt-1 text-sm text-base-content/65">The structure follows Zimbabwe's public procurement legislation and the approved procurement method for this requirement.</p>
+          </div>
+        </div>
+
+        <div class="alert mt-5 border border-primary/20 bg-primary/5">
+          <Icon :name="requiresFormalEvaluationCommittee ? 'lucide:users' : 'lucide:user-check'" class="h-5 w-5" />
+          <div>
+            <p class="font-semibold">{{ requiresFormalEvaluationCommittee ? 'Formal evaluation committee' : 'Single PMU evaluation' }}</p>
+            <p class="text-sm">{{ evaluationStructureReason }}</p>
+          </div>
+        </div>
+
+        <div class="mt-5 grid gap-5 lg:grid-cols-2">
+          <section>
+            <h4 class="font-semibold">Legal basis</h4>
+            <ul class="mt-3 space-y-3 text-sm text-base-content/75">
+              <li class="rounded-lg border border-base-200 p-3">
+                <strong class="text-base-content">PPDPA Act, section 16(3)(h)</strong>
+                <p class="mt-1">The PMU prepares evaluation reports and recommendations where the procurement value is below the prescribed threshold.</p>
+              </li>
+              <li class="rounded-lg border border-base-200 p-3">
+                <strong class="text-base-content">PPDPA Act, section 18</strong>
+                <p class="mt-1">Procurement above the prescribed threshold must be evaluated by a committee with the required expertise and a non-voting PMU adviser.</p>
+              </li>
+              <li class="rounded-lg border border-base-200 p-3">
+                <strong class="text-base-content">PPDPA Act, section 34 and SI 5 of 2018, section 10</strong>
+                <p class="mt-1">RFQ is ordinarily a below-threshold method. An approved exemption to use RFQ above its threshold does not remove the requirement for a formal evaluation committee.</p>
+              </li>
+            </ul>
+          </section>
+
+          <section>
+            <h4 class="font-semibold">Who does what?</h4>
+            <div v-if="requiresFormalEvaluationCommittee" class="mt-3 space-y-3 text-sm">
+              <div class="rounded-lg bg-base-200/60 p-3"><strong>PMU adviser</strong><p class="mt-1 text-base-content/65">Guides the procurement process and advises the committee, but does not vote.</p></div>
+              <div class="rounded-lg bg-base-200/60 p-3"><strong>User department or technical expert</strong><p class="mt-1 text-base-content/65">Assesses whether bids meet the operational requirements and technical specifications.</p></div>
+              <div class="rounded-lg bg-base-200/60 p-3"><strong>Finance officer</strong><p class="mt-1 text-base-content/65">Assesses prices, arithmetic, affordability and financial matters.</p></div>
+              <div class="rounded-lg bg-base-200/60 p-3"><strong>Additional expert</strong><p class="mt-1 text-base-content/65">Provides suitable technical, legal, financial or commercial expertise for the procurement.</p></div>
+            </div>
+            <div v-else class="alert alert-info mt-3">
+              <Icon name="lucide:user-check" class="h-5 w-5" />
+              <p class="text-sm">An authorised PMU member may perform the RFQ evaluation. The reviewer and approver stages still preserve oversight and separation of duties.</p>
+            </div>
+          </section>
+        </div>
+
+        <div class="modal-action">
+          <form method="dialog"><button class="btn">Close</button></form>
+        </div>
+      </div>
+      <form method="dialog" class="modal-backdrop"><button>close</button></form>
+    </dialog>
+
     <!-- Action dialog -->
     <dialog ref="actionDialog" class="modal">
       <div class="modal-box">
@@ -599,7 +672,7 @@
 definePageMeta({ layout: 'default', sanctum: { authOnly: true } })
 useHead({ title: 'Tender' })
 
-const { can, canEdit, guardPage } = useCheckPermission('tenders')
+const { can, canEdit, guardPage } = useCheckPermission('petenders')
 const {
   getTender,
   getTenderWorkflowActions,
@@ -623,6 +696,7 @@ const uuid = String(route.params.uuid)
 const loading = ref(true)
 const loadError = ref('')
 const tender = ref(null)
+const evaluationLawDialog = ref(null)
 const publicationMonitor = ref(null)
 const countdownNow = ref(Date.now())
 const closingDeadline = computed(() => {
@@ -652,12 +726,20 @@ const isRfq = computed(() => {
   const identity = `${method?.code || ''} ${method?.name || ''}`.toUpperCase()
   return identity.includes('RFQ') || identity.includes('REQUEST FOR QUOT')
 })
-const isLcs = computed(() => !isRfq.value && ['LCS', 'LEAST_COST_SELECTION'].includes(String(tender.value?.bidevaluationmethod?.code || tender.value?.evaluationcriterion?.code || '').toUpperCase()))
+const evaluationStructure = computed(() => tender.value?.evaluation_structure ?? {})
+const requiresFormalEvaluationCommittee = computed(() => Boolean(evaluationStructure.value.requires_formal_committee ?? !isRfq.value))
+const usesRfqOfficerWorkflow = computed(() => isRfq.value && !requiresFormalEvaluationCommittee.value)
+const evaluationStructureReason = computed(() => evaluationStructure.value.reason
+  || (usesRfqOfficerWorkflow.value
+    ? 'This below-threshold RFQ may be evaluated by one authorised PMU member.'
+    : 'This procurement requires the statutory evaluation committee.'))
+const isLcs = computed(() => !usesRfqOfficerWorkflow.value && ['LCS', 'LEAST_COST_SELECTION'].includes(String(tender.value?.bidevaluationmethod?.code || tender.value?.evaluationcriterion?.code || '').toUpperCase()))
 const evaluationMethodName = computed(() => tender.value?.bidevaluationmethod?.name || tender.value?.evaluationcriterion?.name || 'Not specified')
 const evaluationMethodCode = computed(() => tender.value?.bidevaluationmethod?.code || tender.value?.evaluationcriterion?.code || '')
 const openingRecord = computed(() => tender.value?.bid_opening_record ?? null)
 const openerName = computed(() => userName(openingRecord.value?.opener))
 const canEvaluate = computed(() => can('can.evaluate.petenders'))
+const canAssignEvaluationCommittee = computed(() => can('can.assign.evaluationcommittees'))
 const isRfpEvaluationStage = computed(() => isConsultancy.value
   && String(tender.value?.procurementmethod?.code || '').toUpperCase() === 'RFP'
   && tender.value?.status === 'UNDER_EVALUATION')
@@ -685,7 +767,7 @@ const detailTabs = computed(() => {
   if (currentStage.value.key === 'GOVERNANCE') return [overviewTab, historyTab, controlsTab]
   if (currentStage.value.key === 'MARKET' || publicationMonitor.value?.is_open === false) return [overviewTab, clarificationsTab, addendaTab, historyTab, controlsTab]
   if (currentStage.value.key === 'OPENING') return [overviewTab, historyTab, controlsTab]
-  if (currentStage.value.key === 'EVALUATION') return [...(isRfpEvaluationStage.value ? [{ key: 'evaluation', label: 'RFP evaluation', icon: 'lucide:list-checks' }] : []), ...(canEvaluate.value ? [committee] : []), overviewTab, historyTab, controlsTab]
+  if (currentStage.value.key === 'EVALUATION') return [...(isRfpEvaluationStage.value ? [{ key: 'evaluation', label: 'RFP evaluation', icon: 'lucide:list-checks' }] : []), ...(canAssignEvaluationCommittee.value ? [committee] : []), overviewTab, historyTab, controlsTab]
   if (currentStage.value.key === 'AWARD') return [awardTab, overviewTab, historyTab, controlsTab]
   return [overviewTab, historyTab, controlsTab]
 })
@@ -1233,15 +1315,12 @@ async function confirmAction() {
     actionOk.value = true
     actionMessage.value = data.value?.message ?? 'Done.'
     closeActionDialog()
-    if (completedAction === 'start_evaluation' && isRfq.value) {
+    if (completedAction === 'start_evaluation' && usesRfqOfficerWorkflow.value) {
       await navigateTo(`/evaluations/${uuid}`)
       return
     }
-    if (completedAction === 'start_evaluation' && isLcs.value) {
-      await navigateTo(`/evaluations/least-cost-selection/${uuid}`)
-      return
-    }
     await refresh()
+    if (completedAction === 'start_evaluation' && canAssignEvaluationCommittee.value) activeTab.value = 'evaluation-committee'
     if (completedAction === 'start_evaluation' && isRfpEvaluationStage.value) activeTab.value = 'evaluation'
   } finally {
     submitting.value = false
@@ -1249,7 +1328,7 @@ async function confirmAction() {
 }
 
 onMounted(async () => {
-  await guardPage('can.access.tenders', 'You do not have permission to view tenders.')
+  await guardPage('can.access.petenders', 'You do not have permission to view tenders.')
   loading.value = true
   try {
     await refresh()

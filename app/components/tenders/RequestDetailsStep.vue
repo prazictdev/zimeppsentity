@@ -747,7 +747,7 @@ function normalizePriorityFromApi(value) {
 }
 
 const emit = defineEmits(['saved'])
-const { canEdit, canDelete } = useCheckPermission('tenders')
+const { canEdit, canDelete } = useCheckPermission('petenders')
 const identity = useSanctumUser()
 
 const { getCompanyPlan } = useDashboardHelper()

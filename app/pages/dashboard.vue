@@ -255,7 +255,7 @@ async function loadDashboard() {
   planTransitions.value = []
   const [dashboardResult, bondResult] = await Promise.all([
     getCompanyPlan(),
-    listBidBonds(1, 100),
+    can('can.access.bidbonds') ? listBidBonds(1, 100) : null,
   ])
   const { data, error } = dashboardResult
   if (error.value) {
@@ -265,7 +265,7 @@ async function loadDashboard() {
     return
   }
 
-  bidBondTenders.value = bondResult.ok ? (bondResult.data?.data?.data ?? []) : []
+  bidBondTenders.value = bondResult?.ok ? (bondResult.data?.data?.data ?? []) : []
   const payload = data.value?.data ?? {}
   plan.value = payload.plan ?? null
   if (plan.value?.uuid) {

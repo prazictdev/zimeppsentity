@@ -277,10 +277,10 @@ const BASE_STEPS = [
   { id: 'analysis', label: 'Review and submit', shortLabel: 'Review', icon: 'lucide:scan-search', description: 'Run compliance checks, preview the tender and send it for approval.' },
 ]
 
-const { guardPage } = useCheckPermission('tenders')
+const { guardPage } = useCheckPermission('petenders')
 
 onMounted(async () => {
-  await guardPage('can.add.tenders', 'You do not have permission to create tenders.')
+  await guardPage('can.add.petenders', 'You do not have permission to create tenders.')
 })
 
 const route = useRoute()
@@ -411,7 +411,7 @@ function onStep7Back() {
 
 function onStep8Saved() {
   clearDraftStep()
-  navigateTo('/tenders/awaiting-approval')
+  return navigateTo('/tenders')
 }
 
 function onStep8Back() {

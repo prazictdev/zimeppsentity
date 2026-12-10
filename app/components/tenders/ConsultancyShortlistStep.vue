@@ -154,7 +154,7 @@ let searchRequest = 0
 const selectedCompanyIds = computed(() => selectedCompanies.value.map(company => Number(company.id)).sort((a, b) => a - b))
 const selectionValid = computed(() => selectedCompanies.value.length >= 3 && selectedCompanies.value.length <= 6)
 const hasChanges = computed(() => JSON.stringify(selectedCompanyIds.value) !== JSON.stringify(savedCompanyIds.value))
-const canApproveShortlist = computed(() => can('can.approve.tenders'))
+const canApproveShortlist = computed(() => can('can.approve.petenders'))
 
 function isSelected(id) {
   return selectedCompanies.value.some(company => Number(company.id) === Number(id))

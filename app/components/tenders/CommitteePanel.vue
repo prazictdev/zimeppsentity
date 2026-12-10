@@ -80,7 +80,7 @@
         <form v-if="editable && eligibleCandidates.length" class="grid gap-3 rounded-lg border border-dashed border-base-300 p-3 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="add">
           <label class="fieldset sm:col-span-2"><span class="fieldset-legend">{{ committeeSource === 'APP' ? 'APP evaluation committee member' : 'Entity user' }}</span><select v-model.number="selectedCandidateId" class="select select-bordered w-full" required><option :value="null" disabled>Select a user</option><option v-for="member in eligibleCandidates" :key="member.id" :value="member.id" :disabled="committeeSource === 'APP' && !member.user_id">{{ committeeMemberLabel(member) }}</option></select></label>
           <label class="fieldset"><span class="fieldset-legend">Committee role</span><input v-model.trim="form.role" class="input input-bordered w-full" placeholder="Member or PMU adviser" required></label>
-          <label class="fieldset"><span class="fieldset-legend">Expertise</span><select v-model="form.expertise_area" class="select select-bordered w-full" required><option value="TECHNICAL">Technical</option><option value="FINANCE">Finance</option><option value="LEGAL">Legal</option><option value="COMMERCIAL">Commercial</option><option value="PMU">PMU</option></select></label>
+          <label class="fieldset"><span class="fieldset-legend">Statutory committee role</span><select v-model="form.expertise_area" class="select select-bordered w-full" required><option value="USER_DEPARTMENT">User department / requirements</option><option value="TECHNICAL">Technical expert</option><option value="FINANCE">Finance officer</option><option value="LEGAL">Legal expertise</option><option value="COMMERCIAL">Commercial expertise</option><option value="PMU">PMU adviser (non-voting)</option></select></label>
           <label class="label cursor-pointer justify-start gap-3"><input v-model="form.is_voting" type="checkbox" class="checkbox checkbox-sm"><span class="label-text">Voting member</span></label>
           <label class="label cursor-pointer justify-start gap-3"><input v-model="form.is_chairperson" type="checkbox" class="checkbox checkbox-sm"><span class="label-text">Chairperson</span></label>
           <div class="flex justify-end sm:col-span-2"><button class="btn btn-outline" type="submit" :disabled="saving"><span v-if="saving" class="loading loading-spinner loading-sm" /><Icon v-else name="lucide:user-plus" class="h-4 w-4" /> Appoint member</button></div>
@@ -124,13 +124,14 @@ const conflict = reactive({ has_conflict: false, declaration: '', mitigation: ''
 const selectedCandidateId = ref(null)
 const form = reactive({ evaluationcommittee_id: null, user_id: null, role: 'Member', expertise_area: 'TECHNICAL', is_voting: true, is_chairperson: false })
 
-const editable = computed(() => can('can.evaluate.petenders') && props.tender.status === 'UNDER_EVALUATION')
+const editable = computed(() => can('can.assign.evaluationcommittees') && props.tender.status === 'UNDER_EVALUATION')
 const eligibleCandidates = computed(() => committeeSource.value === 'APP' ? eligibleMembers.value : eligibleEntityUsers.value)
 const committeeSourceDescription = computed(() => committeeSource.value === 'APP'
   ? 'Select members from the evaluation committee attached to the approved Annual Procurement Plan.'
   : 'No approved Annual Procurement Plan roster is available, so active users from this entity account are listed.')
 const votingCount = computed(() => members.value.filter(member => member.is_voting).length)
-const hasRequiredExpertise = computed(() => ['TECHNICAL', 'FINANCE'].every(area => members.value.some(member => member.is_voting && member.expertise_area === area)))
+const hasRequiredExpertise = computed(() => members.value.some(member => member.is_voting && ['USER_DEPARTMENT', 'TECHNICAL'].includes(member.expertise_area))
+  && members.value.some(member => member.is_voting && member.expertise_area === 'FINANCE'))
 const hasPmuAdviser = computed(() => members.value.some(member => !member.is_voting && member.expertise_area === 'PMU'))
 const unlinkedMemberCount = computed(() => eligibleMembers.value.filter(member => !member.user_id).length)
 const pendingDeclarationCount = computed(() => members.value.filter(member => member.is_voting && !member.conflict_declaration).length)
@@ -164,6 +165,11 @@ watch(selectedCandidateId, (memberId) => {
   form.evaluationcommittee_id = committeeSource.value === 'APP' ? memberId : null
   form.user_id = committeeSource.value === 'ENTITY' ? memberId : null
   if (committeeSource.value === 'APP' && member?.role?.name) form.role = member.role.name
+})
+
+watch(() => form.expertise_area, (expertise) => {
+  form.is_voting = expertise !== 'PMU'
+  if (expertise === 'PMU') form.is_chairperson = false
 })
 
 async function add() {

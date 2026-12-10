@@ -345,7 +345,9 @@ const mandatoryRoleAssignments = computed(() => {
     const roleName = String(requirement.role || '')
     const expertise = String(requirement.expertise_area || '').toUpperCase()
     let candidates
-    if (expertise) {
+    if (expertise === 'USER_DEPARTMENT_OR_TECHNICAL') {
+      candidates = committeeProgress.value.filter(member => ['USER_DEPARTMENT', 'TECHNICAL'].includes(String(member.expertise_area || '').toUpperCase()) && member.is_voting)
+    } else if (expertise) {
       candidates = committeeProgress.value.filter(member => String(member.expertise_area || '').toUpperCase() === expertise && member.is_voting === (expertise !== 'PMU'))
     } else if (roleName.toLowerCase().includes('additional')) {
       candidates = committeeProgress.value.filter(member => member.is_voting && !claimed.has(member.id))

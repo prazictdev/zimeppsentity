@@ -164,7 +164,7 @@ const props = defineProps({
   icon: { type: String, default: 'lucide:list' },
 })
 
-const { canAccess } = useCheckPermission('tenders')
+const { canAccess } = useCheckPermission('petenders')
 const { getTenders } = useTenderHelper()
 const { getProcurementMethods } = useAnnualprocurementplanHelper()
 
