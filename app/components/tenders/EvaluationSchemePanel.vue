@@ -21,15 +21,15 @@
         <span class="text-sm">{{ message }}</span>
       </div>
 
-      <div v-if="isQbs" class="rounded-lg border border-warning/30 bg-warning/5 p-4">
+      <div v-if="isExceptionalSelection" class="rounded-lg border border-warning/30 bg-warning/5 p-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 class="font-semibold">Exceptional QBS approval</h3>
-            <p class="text-sm text-base-content/60">QBS requires a statutory justification and approval before the evaluation scheme can be locked.</p>
+            <h3 class="font-semibold">Exceptional {{ selectedMethod?.code }} approval</h3>
+            <p class="text-sm text-base-content/60">{{ selectedMethod?.code }} requires a recorded justification and authorised approval before the evaluation scheme can be locked.</p>
           </div>
           <span v-if="selectionApproved" class="badge badge-success">Approved</span>
           <button v-else-if="canApproveSelection" type="button" class="btn btn-warning btn-sm" :disabled="saving" @click="approveSelection">
-            <Icon name="lucide:badge-check" class="h-4 w-4" /> Approve QBS
+            <Icon name="lucide:badge-check" class="h-4 w-4" /> Approve {{ selectedMethod?.code }}
           </button>
           <span v-else class="badge badge-warning">Approval pending</span>
         </div>
@@ -54,6 +54,10 @@
       </div>
 
       <form v-else class="space-y-4" @submit.prevent="save">
+        <div v-if="methodGuidance" role="alert" class="alert alert-info alert-soft text-sm">
+          <Icon name="lucide:scale" class="h-5 w-5 shrink-0" />
+          <span><strong>{{ selectedMethod?.code }}:</strong> {{ methodGuidance }}</span>
+        </div>
         <div v-if="isQcbs" class="grid gap-3 sm:grid-cols-3">
           <div class="rounded-lg border border-info/30 bg-info/5 p-3"><p class="text-xs text-base-content/50">Technical weighting</p><p class="text-xl font-bold text-info">{{ technicalWeight }} points</p></div>
           <div class="rounded-lg border border-success/30 bg-success/5 p-3"><p class="text-xs text-base-content/50">Financial weighting</p><p class="text-xl font-bold text-success">{{ financialWeight }} points</p></div>
@@ -74,6 +78,12 @@
           <input v-model.number="form.technical_threshold" type="number" min="0" max="100" step="0.01" class="input input-bordered w-full" :disabled="locked">
           <span class="label text-xs text-base-content/50">Weighted technical points required before financial scoring is opened.</span>
         </label>
+
+        <fieldset v-if="isFbs" class="fieldset max-w-xs">
+          <legend class="fieldset-legend">Published fixed budget</legend>
+          <input v-model.number="form.budget_amount" type="number" min="0.01" step="0.01" class="input w-full" :disabled="locked" required>
+          <p class="label">Only technically qualified proposals at or below this amount can be recommended.</p>
+        </fieldset>
 
         <label v-if="isQcbs && Math.abs(financialWeight - 20) > 0.001" class="fieldset max-w-3xl">
           <span class="fieldset-legend">Weighting variation justification</span>
@@ -102,7 +112,7 @@
                     <p v-else class="font-medium">{{ criterion.name }}</p>
                     <p v-if="criterion.description" class="text-xs text-base-content/50">{{ criterion.description }}</p>
                   </td>
-                  <td><select v-model="criterion.stage" class="select select-sm select-bordered" :disabled="locked" @change="criterion.stage === 'FINANCIAL' && (criterion.scoring_bands = [])"><option value="TECHNICAL">Technical</option><option v-if="!isQbs" value="FINANCIAL">Financial</option></select></td>
+                  <td><select v-model="criterion.stage" class="select select-sm select-bordered" :disabled="locked" @change="criterion.stage === 'FINANCIAL' && (criterion.scoring_bands = [])"><option value="TECHNICAL">Technical</option><option v-if="financialCriteriaAllowed" value="FINANCIAL">Financial</option></select></td>
                   <td><input v-model.number="criterion.weight" type="number" min="0.01" max="100" step="0.01" class="input input-sm input-bordered w-24" :disabled="locked"></td>
                   <td><input v-model.number="criterion.minimum_score" type="number" min="0" max="100" step="0.01" class="input input-sm input-bordered w-24" :disabled="locked"></td>
                   <td><input v-model="criterion.mandatory" type="checkbox" class="toggle toggle-success toggle-sm" :disabled="locked"></td>
@@ -190,14 +200,26 @@ const criteriaCatalogue = ref([])
 const criterionToAdd = ref(null)
 const message = ref('')
 const messageOk = ref(true)
-const form = reactive({ bidevaluationmethod_id: null, technical_threshold: null, weighting_justification: '', criteria: [] })
+const form = reactive({ bidevaluationmethod_id: null, technical_threshold: null, budget_amount: null, weighting_justification: '', criteria: [] })
 
 const locked = computed(() => Boolean(scheme.value?.locked_at) || !['DRAFT', 'METHOD_DETERMINED'].includes(props.tender.status))
 const totalWeight = computed(() => Math.round(form.criteria.reduce((sum, criterion) => sum + Number(criterion.weight || 0), 0) * 100) / 100)
 const selectedMethod = computed(() => methods.value.find(method => Number(method.id) === Number(form.bidevaluationmethod_id)) ?? props.tender.bidevaluationmethod)
 const isQcbs = computed(() => selectedMethod.value?.code === 'QCBS')
+const isFbs = computed(() => selectedMethod.value?.code === 'FBS')
 const isRestrictedConsultancy = computed(() => isConsultancy.value && props.tender.consultancy_participation_mode !== 'OPEN')
 const isQbs = computed(() => selectedMethod.value?.code === 'QBS')
+const isExceptionalSelection = computed(() => ['QBS', 'CQS', 'SSS'].includes(selectedMethod.value?.code))
+const financialCriteriaAllowed = computed(() => !isConsultancy.value || isQcbs.value)
+const methodGuidance = computed(() => ({
+  QCBS: 'Technical and financial scores are combined. The lowest evaluated price receives the full financial allocation and other prices are scored proportionately.',
+  QBS: 'Rank firms on technical quality only, then negotiate with the highest-ranked qualified firm.',
+  FBS: 'Rank technically qualified firms by technical score and recommend the highest-ranked proposal that is within the published fixed budget.',
+  CQS: 'Rank consultants by qualifications and experience, then negotiate with the highest-ranked qualified consultant.',
+  SSS: 'Evaluate the single justified source against the published technical requirements before negotiation.',
+  LREB: 'Determine responsiveness first, then recommend the responsive bid with the lowest evaluated cost.',
+  LCS: 'Recommend the least-cost bid after the required compliance gates are satisfied.',
+}[selectedMethod.value?.code] || 'Apply the published criteria and recommendation rule for this method.'))
 const isConsultancy = computed(() => props.tender.procurementgroup?.code === 'CONSULTANCY')
 const selectionApproved = computed(() => Boolean(props.tender.selection_method_approved_at))
 const shortlistApproved = computed(() => Boolean(props.tender.shortlist_approved_at))
@@ -211,6 +233,7 @@ function hydrate(value) {
   scheme.value = value
   form.bidevaluationmethod_id = value?.bidevaluationmethod_id ?? value?.bid_evaluation_method_id ?? props.tender.bidevaluationmethod_id ?? null
   form.technical_threshold = value?.technical_threshold == null ? null : Number(value.technical_threshold)
+  form.budget_amount = value?.budget_amount == null ? null : Number(value.budget_amount)
   form.weighting_justification = value?.weighting_justification ?? ''
   form.criteria = (value?.criteria ?? []).map((criterion, index) => ({
     id: criterion.id,
@@ -238,7 +261,7 @@ async function load() {
     const allMethods = methodResult.data.value?.data ?? []
     methods.value = isConsultancy.value
       ? allMethods.filter(method => Number(method.id) === Number(props.tender.bidevaluationmethod_id))
-      : allMethods.filter(method => !['QBS', 'QCBS'].includes(method.code))
+      : allMethods.filter(method => !['QBS', 'QCBS', 'FBS', 'CQS', 'SSS'].includes(method.code))
     criteriaCatalogue.value = criteriaResult.data.value?.data ?? []
     const schemePayload = schemeResult.data.value?.data ?? null
     hydrate(schemePayload?.scheme ?? schemePayload)
@@ -258,7 +281,7 @@ function seedDefaultCriteria() {
         ['Qualifications of key personnel', 'TECHNICAL', 25],
         ['Evaluated financial offer', 'FINANCIAL', 20],
       ]
-    : code === 'QBS'
+    : ['QBS', 'FBS', 'CQS', 'SSS'].includes(code)
       ? [
           ['Relevant experience', 'TECHNICAL', 25],
           ['Technical approach and methodology', 'TECHNICAL', 40],
@@ -336,6 +359,7 @@ async function save() {
     const payload = {
       bidevaluationmethod_id: form.bidevaluationmethod_id,
       technical_threshold: form.technical_threshold == null ? null : Number(form.technical_threshold),
+      budget_amount: isFbs.value ? Number(form.budget_amount) : null,
       weighting_justification: form.weighting_justification || null,
       criteria: form.criteria.map((criterion, index) => ({
         evaluationcriterion_id: criterion.evaluationcriterion_id,
@@ -385,7 +409,7 @@ async function approveSelection() {
   try {
     const { data, status, error } = await approveTenderSelectionMethod(props.tender.uuid)
     messageOk.value = status.value
-    message.value = status.value ? data.value?.message || 'QBS selection method approved.' : error.value?.data?.message || 'QBS approval failed.'
+    message.value = status.value ? data.value?.message || `${selectedMethod.value?.code} selection method approved.` : error.value?.data?.message || `${selectedMethod.value?.code} approval failed.`
     if (status.value) emit('updated')
   } finally {
     saving.value = false

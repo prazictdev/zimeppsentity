@@ -602,10 +602,10 @@
             </span>
           </label>
           <label v-if="selectedSelectionMapping?.requires_justification" class="fieldset max-w-3xl">
-            <span class="fieldset-legend">Statutory justification for QBS</span>
-            <textarea v-model.trim="form.selection_method_justification" class="textarea textarea-bordered min-h-28 w-full" :class="errors.selection_method_justification ? 'textarea-error' : ''" maxlength="5000" placeholder="Explain why the assignment is highly technical and why quality must take precedence over cost." />
+            <span class="fieldset-legend">Statutory justification for {{ selectedSelectionCode }}</span>
+            <textarea v-model.trim="form.selection_method_justification" class="textarea textarea-bordered min-h-28 w-full" :class="errors.selection_method_justification ? 'textarea-error' : ''" maxlength="5000" placeholder="Explain why this selection method is appropriate for the assignment and record the legal and factual basis." />
             <span v-if="errors.selection_method_justification" class="label text-xs text-error">{{ errors.selection_method_justification }}</span>
-            <span v-else class="label text-xs text-base-content/60">QBS must be approved before the evaluation scheme can be locked.</span>
+            <span v-else class="label text-xs text-base-content/60">{{ selectedSelectionCode }} must be approved before the evaluation scheme can be locked.</span>
           </label>
         </div>
       </section>
@@ -946,16 +946,16 @@ const derivedBidOpeningProcess = computed(() => {
     return {
       code: null,
       label: 'Awaiting consultancy selection method',
-      description: 'Select QCBS, LCS, QBS or another configured method to determine the proposal-opening workflow.',
+      description: 'Select the configured consultancy method to determine the proposal-opening and recommendation workflow.',
       openingTypeId: null,
     }
   }
 
-  if (isConsultancyGroup.value && selectedSelectionCode.value === 'QBS') {
+  if (isConsultancyGroup.value && ['QBS', 'CQS', 'SSS'].includes(selectedSelectionCode.value)) {
     return {
       code: null,
-      label: 'Technical-first QBS workflow',
-      description: 'Technical proposals are evaluated first; the highest-ranked consultant proceeds to the financial proposal and negotiation stage.',
+      label: `${selectedSelectionCode.value} technical evaluation`,
+      description: 'Technical qualifications are evaluated first and the method-specific recommendation proceeds to negotiation without scored financial envelopes.',
       openingTypeId: null,
     }
   }
@@ -1593,7 +1593,7 @@ async function handleSubmit() {
       return
     }
     if (selectedSelectionMapping.value?.requires_justification && !payload.selection_method_justification?.trim()) {
-      errors.selection_method_justification = 'A statutory justification is required for QBS.'
+      errors.selection_method_justification = `A statutory justification is required for ${selectedSelectionCode.value}.`
       return
     }
 

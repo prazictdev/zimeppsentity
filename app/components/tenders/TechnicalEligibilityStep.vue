@@ -32,11 +32,12 @@
             </div>
 
             <div v-if="isConsultancy" class="space-y-4">
-              <div class="alert border border-info/30 bg-info/5 text-sm"><Icon name="lucide:info" class="h-5 w-5 shrink-0 text-info" /><span>Configure the full QCBS structure here. Group allocations consume the technical weight; question shares consume each group allocation; response bands determine the percentage earned for each question.</span></div>
+              <div class="alert alert-info alert-soft text-sm"><Icon name="lucide:info" class="h-5 w-5 shrink-0" /><span>Configure the {{ selectionCode }} technical structure here. Group allocations consume the technical weight; question shares consume each group allocation; response bands determine the percentage earned for each question.</span></div>
               <div class="grid gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4 sm:grid-cols-2">
                 <label class="fieldset"><span class="fieldset-legend">Technical weight</span><div class="join"><input v-model.number="evaluation.technical_weight" type="number" min="1" :max="isQcbs ? 99 : 100" step="1" class="input input-bordered join-item w-full"><span class="btn btn-disabled join-item">points</span></div></label>
                 <label class="fieldset"><span class="fieldset-legend">Technical qualifying threshold</span><div class="join"><input v-model.number="evaluation.technical_threshold" type="number" min="0" :max="evaluation.technical_weight" step="1" class="input input-bordered join-item w-full"><span class="btn btn-disabled join-item">/ {{ formatNumber(evaluation.technical_weight) }}</span></div></label>
-                <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span>The financial weight is the remaining balance and is calculated automatically.</span><span class="badge badge-ghost">Financial: {{ formatNumber(financialWeight) }} points</span></div>
+                <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span>{{ isQcbs ? 'The financial weight is the remaining balance and is calculated automatically.' : 'This method is evaluated on technical points; any financial proposal is handled by its method-specific rule.' }}</span><span v-if="isQcbs" class="badge badge-ghost">Financial: {{ formatNumber(financialWeight) }} points</span></div>
+                <fieldset v-if="isFbs" class="fieldset sm:col-span-2"><legend class="fieldset-legend">Published fixed budget</legend><input v-model.number="evaluation.budget_amount" type="number" min="0.01" step="0.01" class="input w-full" required><p class="label">A technically qualified proposal must be within this amount to be recommended.</p></fieldset>
                 <label v-if="isQcbs && financialWeight !== 20" class="fieldset sm:col-span-2"><span class="fieldset-legend">Justification for non-standard QCBS weighting</span><textarea v-model.trim="evaluation.weighting_justification" class="textarea textarea-bordered min-h-24 w-full" placeholder="Explain why this assignment requires a weighting other than the standard 80/20 split."></textarea></label>
               </div>
             </div>
@@ -109,7 +110,7 @@ const isMultipleLot = ref(false)
 const products = ref([])
 const activeProductId = ref(null)
 const groupsByProduct = ref({})
-const evaluation = reactive({ technical_weight: 80, technical_threshold: 56, weighting_justification: '' })
+const evaluation = reactive({ technical_weight: 80, technical_threshold: 56, budget_amount: null, weighting_justification: '' })
 const { clearDraft, restoreDraft, schedulePersist, start: startDrafting } = useTenderStepDraft({
   tenderUuid: toRef(props, 'tenderUuid'),
   step: 'technical-evaluation',
@@ -136,7 +137,9 @@ const rowErrors = reactive({})
 const activeProduct = computed(() => products.value.find(product => Number(product.id) === Number(activeProductId.value)) ?? null)
 const activeGroups = computed(() => groupsByProduct.value[String(activeProductId.value)] ?? [])
 const isConsultancy = computed(() => tender.value?.procurementgroup?.code === 'CONSULTANCY')
+const selectionCode = computed(() => tender.value?.bidevaluationmethod?.code || 'consultancy')
 const isQcbs = computed(() => tender.value?.bidevaluationmethod?.code === 'QCBS')
+const isFbs = computed(() => tender.value?.bidevaluationmethod?.code === 'FBS')
 const showProductSelector = computed(() => products.value.length > 1)
 const financialWeight = computed(() => Math.max(0, 100 - Number(evaluation.technical_weight || 0)))
 const groupWeightTotal = computed(() => Number(Object.values(groupsByProduct.value).flat().reduce((sum, group) => sum + Number(group.weight || 0), 0).toFixed(2)))
@@ -236,6 +239,7 @@ function validate() {
     if (Number(evaluation.technical_weight) <= 0 || Number(evaluation.technical_weight) > (isQcbs.value ? 99 : 100)) { errorMessage.value = `Technical weight must be between 1 and ${isQcbs.value ? 99 : 100} points.`; return false }
     if (Number(evaluation.technical_threshold) > Number(evaluation.technical_weight)) { errorMessage.value = 'The technical qualifying threshold cannot exceed the technical weight.'; return false }
     if (isQcbs.value && financialWeight.value !== 20 && !evaluation.weighting_justification?.trim()) { errorMessage.value = 'Explain why this tender uses a non-standard QCBS weighting.'; return false }
+    if (isFbs.value && Number(evaluation.budget_amount || 0) <= 0) { errorMessage.value = 'Enter the published fixed budget for FBS.'; return false }
   }
   for (const product of products.value) {
     for (const group of groupsByProduct.value[String(product.id)] ?? []) {
@@ -294,7 +298,7 @@ function buildPayload() {
 async function saveAndContinue() {
   if (!validate()) return
   saving.value = true
-  const payload = { questions: buildPayload(), ...(isConsultancy.value ? { technical_weight: Number(evaluation.technical_weight), financial_weight: financialWeight.value, technical_threshold: Number(evaluation.technical_threshold), weighting_justification: evaluation.weighting_justification || null } : {}) }
+  const payload = { questions: buildPayload(), ...(isConsultancy.value ? { technical_weight: Number(evaluation.technical_weight), financial_weight: financialWeight.value, technical_threshold: Number(evaluation.technical_threshold), budget_amount: isFbs.value ? Number(evaluation.budget_amount) : null, weighting_justification: evaluation.weighting_justification || null } : {}) }
   const { data, status, error } = await syncTenderTechnicalEligibilityQuestions(props.tenderUuid, payload)
   saving.value = false
   if (!status?.value) { const errors = error?.value?.data?.errors; errorMessage.value = errors ? Object.values(errors).flat().join(' ') : error?.value?.data?.message || data?.value?.message || 'Failed to save technical eligibility.'; return }
@@ -329,7 +333,11 @@ async function load() {
     const technicalWeight = (scheme.criteria ?? []).filter(row => row.stage === 'TECHNICAL').reduce((sum, row) => sum + Number(row.weight || 0), 0)
     evaluation.technical_weight = technicalWeight || 80
     evaluation.technical_threshold = Number(scheme.technical_threshold ?? Math.round(evaluation.technical_weight * 0.7))
+    evaluation.budget_amount = scheme.budget_amount == null ? null : Number(scheme.budget_amount)
     evaluation.weighting_justification = scheme.weighting_justification ?? ''
+  } else if (isConsultancy.value && !isQcbs.value) {
+    evaluation.technical_weight = 100
+    evaluation.technical_threshold = 70
   }
   isMultipleLot.value = Boolean(payload.is_multiple_lot)
   products.value = payload.products ?? []

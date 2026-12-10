@@ -74,7 +74,7 @@
                     <tr v-for="(row, index) in process.report.rows" :key="`${row.bidder_name}-${index}`">
                       <td class="font-medium">{{ row.bidder_name }}</td>
                       <td><span class="badge badge-success badge-sm">Opened securely</span></td>
-                      <td><span class="badge badge-sm" :class="process.proposal_mode === 'TWO' && !process.financial_opened ? 'badge-warning' : 'badge-success'">{{ process.proposal_mode === 'TWO' && !process.financial_opened ? 'Sealed pending technical evaluation' : process.proposal_mode === 'TWO' ? 'Opened' : 'Not applicable for QBS' }}</span></td>
+                      <td><span class="badge badge-sm" :class="process.proposal_mode === 'TWO' && !process.financial_opened ? 'badge-warning' : 'badge-success'">{{ process.proposal_mode === 'TWO' && !process.financial_opened ? 'Sealed pending technical evaluation' : process.proposal_mode === 'TWO' ? 'Opened' : `Not applicable for ${process.evaluation_method?.code || 'this method'}` }}</span></td>
                       <td class="text-sm">Appoint the evaluation committee and begin technical scoring.</td>
                     </tr>
                     <tr v-if="!process.report.rows?.length"><td colspan="4" class="py-8 text-center text-base-content/45">No consultancy proposals were recorded.</td></tr>
@@ -136,8 +136,8 @@ const formatDate = value => value ? new Date(value).toLocaleString('en-ZW') : 'â
 const formatAmount = value => value == null || value === '' ? 'â€”' : new Intl.NumberFormat('en-ZW', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value))
 const policyLabel = value => value === 'MANDATORY' ? 'EXACT MATCH' : 'Minimum to SPEC'
 const responseLabel = value => ({ COMPLIANT: 'Compliant', ALTERNATIVE: 'Alternative offered', NOT_COMPLIANT: 'Not compliant' })[value] || 'Not answered'
-const stagedOpening = computed(() => ['QBS', 'QCBS'].includes(process.value?.evaluation_method?.code))
-const isConsultancySelection = stagedOpening
+const stagedOpening = computed(() => ['QBS', 'QCBS', 'FBS'].includes(process.value?.evaluation_method?.code))
+const isConsultancySelection = computed(() => ['QBS', 'QCBS', 'FBS', 'CQS', 'SSS'].includes(process.value?.evaluation_method?.code))
 const isEoiOpening = computed(() => process.value?.opening_phase === 'EOI')
 async function downloadDeviationDocument(row) { deviationDownloading.value = row.specification_uuid; try { const response = await sanctumClient(`/api/v1/me/tenders/${uuid}/bid-opening/versions/${row.version_uuid}/documents/${row.specification_uuid}`); if (response?.data?.url) window.open(response.data.url, '_blank', 'noopener') } finally { deviationDownloading.value = null } }
 async function load() { loading.value = true; errorMessage.value = ''; try { const [a, b] = await Promise.all([getTender(uuid), getTenderBidOpening(uuid)]); if (a.error.value || b.error.value) { errorMessage.value = a.error.value?.data?.message || b.error.value?.data?.message || 'Could not load bid opening.'; return } tender.value = a.data.value?.data; process.value = b.data.value?.data; for (const item of process.value?.financial_envelopes || []) financialDispositions[item.supplier_bid_id] = item.disposition === 'RETURN_PENDING' ? 'RETAINED' : item.disposition || 'RETAINED' } finally { loading.value = false } }
