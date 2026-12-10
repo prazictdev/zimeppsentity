@@ -206,11 +206,16 @@
         v-if="currentStage.key === 'EVALUATION' || activeTab === 'evaluation-committee'"
         aria-label="Evaluation committee assignment"
       >
-        <TendersLcsCommitteePanel
-          v-if="isLcs"
-          :tender="tender"
-          @updated="refresh"
-        />
+        <template v-if="isLcs">
+          <TendersLcsCommitteePanel
+            :tender="tender"
+            @updated="refresh"
+          />
+          <TendersLcsWorkflowPanel
+            :tender="tender"
+            @updated="refresh"
+          />
+        </template>
 
         <TendersCommitteePanel
           v-else-if="!usesRfqOfficerWorkflow"
