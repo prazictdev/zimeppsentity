@@ -99,13 +99,17 @@ test('implements the evaluated award recommendation on the award page', () => {
   assert.equal(awardPanelSource.includes('Current award recommendation'), false);
 });
 
-test('award queue displays the award generation status', () => {
+test('award queue displays tenders in a compact register', () => {
   const awardQueueSource = fs.readFileSync(new URL('../app/pages/awards/index.vue', import.meta.url), 'utf8');
 
   assert.ok(awardQueueSource.includes('tender.award_queue_status'));
   assert.ok(awardQueueSource.includes("AWAITING_AWARD_GENERATION: 'badge-warning'"));
   assert.ok(awardQueueSource.includes('`/awards/${tender.uuid}`'));
-  assert.ok(awardQueueSource.includes('Manage award'));
+  assert.ok(awardQueueSource.includes('<table class="table">'));
+  assert.ok(awardQueueSource.includes('<th>Tender number</th><th>Title</th><th>Status</th>'));
+  assert.ok(awardQueueSource.includes('>View</NuxtLink>'));
+  assert.equal(awardQueueSource.includes('Manage award'), false);
+  assert.equal(awardQueueSource.includes('tender.scoped_awards'), false);
   assert.ok(awardQueueSource.includes("can('can.access.awards')"));
 });
 
@@ -115,6 +119,10 @@ test('award management is a standalone workspace', () => {
   assert.deepEqual(result.errors, []);
   assert.ok(awardWorkspaceSource.includes('<TendersAwardChallengePanel'));
   assert.ok(awardWorkspaceSource.includes('Award management'));
+  assert.ok(awardWorkspaceSource.includes('Award details'));
+  assert.ok(awardWorkspaceSource.includes('tender.value?.scoped_awards'));
+  assert.ok(awardWorkspaceSource.includes('<th>Lot</th>'));
+  assert.ok(awardWorkspaceSource.includes('<th>Awarded to</th>'));
   assert.ok(awardWorkspaceSource.includes("guardPage('can.access.awards'"));
 });
 
