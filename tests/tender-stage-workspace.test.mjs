@@ -10,6 +10,7 @@ const { descriptor } = parse(pageSource);
 const awardPanelUrl = new URL('../app/components/tenders/AwardChallengePanel.vue', import.meta.url);
 const awardPanelSource = fs.readFileSync(awardPanelUrl, 'utf8');
 const { descriptor: awardPanelDescriptor } = parse(awardPanelSource);
+const lcsApiSource = fs.readFileSync(new URL('../app/features/least-cost-selection/api.js', import.meta.url), 'utf8');
 
 test('tender detail template compiles', () => {
   const result = compileTemplate({ source: descriptor.template.content, filename: pageUrl.pathname, id: 'tender-stage-workspace' });
@@ -80,4 +81,9 @@ test('implements the evaluated award recommendation on the award page', () => {
   assert.ok(awardPanelSource.includes('applyEvaluationRecommendation()'));
   assert.ok(awardPanelSource.includes('Recommend award'));
   assert.ok(awardPanelSource.includes("&& !award.value"));
+  assert.ok(awardPanelSource.includes('Least-cost award recommendation'));
+  assert.ok(awardPanelSource.includes('<LcsFinancialReview'));
+  assert.ok(awardPanelSource.includes('canDraftAward && !isLcs'));
+  assert.ok(awardPanelSource.includes('lcsApi.awardReview(props.tender.uuid)'));
+  assert.ok(lcsApiSource.includes('/lcs/award-review'));
 });

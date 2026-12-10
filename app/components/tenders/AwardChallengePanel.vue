@@ -18,7 +18,28 @@
 
       <div v-if="loading" class="flex items-center gap-2 text-sm text-base-content/50"><span class="loading loading-spinner loading-sm" /> Loading award record…</div>
       <template v-else>
-        <form v-if="canDraftAward" class="grid gap-4 rounded-lg border border-base-200 p-4 sm:grid-cols-2" @submit.prevent="saveAward">
+        <section v-if="isLcs" class="space-y-4">
+          <div class="flex flex-col gap-2 border-b border-base-200 pb-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h3 class="font-semibold">Least-cost award recommendation</h3>
+              <p class="text-sm text-base-content/60">Every compliant response is ranked by evaluated price. The lowest offer in each award scope is marked as the winning bidder.</p>
+            </div>
+            <span class="badge badge-success badge-soft shrink-0"><Icon name="lucide:calculator" class="h-3.5 w-3.5" />System evaluated</span>
+          </div>
+
+          <div v-if="lcsReviewError" role="alert" class="alert alert-error alert-soft">
+            <Icon name="lucide:triangle-alert" class="h-5 w-5" />
+            <span>{{ lcsReviewError }}</span>
+          </div>
+          <LcsFinancialReview v-else :review="lcsFinancialReview" />
+
+          <div v-if="lcsFinancialReview && !award" role="alert" class="alert alert-warning alert-soft">
+            <Icon name="lucide:clock-3" class="h-5 w-5" />
+            <span>The winning response has been calculated. The award record is created when the Accounting Officer or SPOC approval is completed.</span>
+          </div>
+        </section>
+
+        <form v-if="canDraftAward && !isLcs" class="grid gap-4 rounded-lg border border-base-200 p-4 sm:grid-cols-2" @submit.prevent="saveAward">
           <div v-if="recommendedResult" class="alert alert-success alert-soft items-start sm:col-span-2">
             <Icon name="lucide:badge-check" class="mt-0.5 h-5 w-5 shrink-0" />
             <div class="min-w-0">
@@ -74,14 +95,20 @@
 </template>
 
 <script setup>
+import LcsFinancialReview from '~/components/LcsFinancialReview.vue'
+import { useLeastCostSelectionApi } from '~/features/least-cost-selection/api'
+
 const props = defineProps({ tender: { type: Object, required: true } })
 const emit = defineEmits(['updated'])
 const { getTenderAward, saveTenderAward, publishTenderAward, finalizeTenderAward, getTenderChallenges, decideTenderChallenge, getTenderEvaluationResults } = useTenderHelper()
+const lcsApi = useLeastCostSelectionApi()
 const loading = ref(true)
 const saving = ref(false)
 const award = ref(null)
 const challenges = ref([])
 const evaluationResults = ref([])
+const lcsFinancialReview = ref(null)
+const lcsReviewError = ref('')
 const message = ref('')
 const messageOk = ref(true)
 const awardForm = reactive({ supplier_bid_id: null, supplier_company_id: null, supplier_name: '', amount: null, currency_code: 'USD', justification: '' })
@@ -91,6 +118,7 @@ const hasOpenChallenge = computed(() => challenges.value.some(challenge => ['LOD
 const awardStatusClass = computed(() => award.value?.status === 'FINALIZED' ? 'badge-success' : award.value?.status === 'DRAFT' ? 'badge-warning' : 'badge-info')
 const passedResults = computed(() => evaluationResults.value.filter(result => result.passed))
 const recommendedResult = computed(() => passedResults.value.find(result => result.recommended) ?? null)
+const isLcs = computed(() => ['LCS', 'LEAST_COST_SELECTION'].includes(String(props.tender?.bidevaluationmethod?.code || props.tender?.evaluationcriterion?.code || '').toUpperCase()))
 
 function pretty(value) { return String(value || '—').replaceAll('_', ' ') }
 function formatDate(value) { return value ? new Date(value).toLocaleString('en-ZW', { dateStyle: 'medium', timeStyle: value.includes?.('T') ? 'short' : undefined }) : '—' }
@@ -122,11 +150,23 @@ function applyEvaluationRecommendation() {
 
 async function load() {
   loading.value = true
+  lcsReviewError.value = ''
   try {
-    const [awardResult, challengeResult, resultsResult] = await Promise.all([getTenderAward(props.tender.uuid), getTenderChallenges(props.tender.uuid), getTenderEvaluationResults(props.tender.uuid)])
+    const [awardResult, challengeResult, resultsResult, lcsResult] = await Promise.all([
+      getTenderAward(props.tender.uuid),
+      getTenderChallenges(props.tender.uuid),
+      getTenderEvaluationResults(props.tender.uuid),
+      isLcs.value ? lcsApi.awardReview(props.tender.uuid) : Promise.resolve(null),
+    ])
     hydrateAward(awardResult.data.value?.data ?? null)
     challenges.value = (challengeResult.data.value?.data ?? []).map(challenge => ({ ...challenge, decision_status: 'CONCEDED', decision_text: '', remedy_text: '' }))
     evaluationResults.value = resultsResult.data.value?.data ?? []
+    if (isLcs.value) {
+      lcsFinancialReview.value = lcsResult?.ok ? lcsResult.data : null
+      lcsReviewError.value = lcsResult?.ok ? '' : lcsResult?.error || 'The least-cost award comparison could not be loaded.'
+    } else {
+      lcsFinancialReview.value = null
+    }
     if (award.value?.supplier_company_id) awardForm.supplier_bid_id = evaluationResults.value.find(result => Number(result.supplier_bid?.company?.id) === Number(award.value.supplier_company_id))?.supplier_bid_id ?? null
     applyEvaluationRecommendation()
   } finally { loading.value = false }

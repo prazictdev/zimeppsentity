@@ -20,6 +20,7 @@ export const useLeastCostSelectionApi = () => {
     queue: (page = 1) => call(`/api/v1/me/lcs-evaluations?page=${page}`),
     initialize: tenderUuid => call(`/api/v1/me/tenders/${tenderUuid}/lcs/initialize`, { method: 'POST' }),
     workspace: tenderUuid => call(`/api/v1/me/tenders/${tenderUuid}/lcs`),
+    awardReview: tenderUuid => call(`/api/v1/me/tenders/${tenderUuid}/lcs/award-review`),
     eligibleCommittee: tenderUuid => call(`/api/v1/me/tenders/${tenderUuid}/lcs/eligible-committee`),
     assignCommittee: (tenderUuid, body) => call(`/api/v1/me/tenders/${tenderUuid}/lcs/committee`, { method: 'POST', body }),
     saveDecisions: (tenderUuid, body) => call(`/api/v1/me/tenders/${tenderUuid}/lcs/decisions`, { method: 'PUT', body }),
