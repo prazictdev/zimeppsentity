@@ -166,7 +166,7 @@
             <NuxtLink v-if="publicationMonitor?.can_proceed_to_opening" :to="`/tenders/${uuid}/bid-opening`" class="btn btn-primary btn-sm">
               <Icon name="lucide:folder-open" class="h-4 w-4" /> Proceed to Opening
             </NuxtLink>
-            <NuxtLink v-if="currentStage.key === 'AWARD'" :to="`/tenders/awards/${uuid}`" class="btn btn-primary btn-sm">
+            <NuxtLink v-if="currentStage.key === 'AWARD' && canAccessAwards" :to="`/awards/${uuid}`" class="btn btn-primary btn-sm">
               <Icon name="lucide:award" class="h-4 w-4" /> Manage award
             </NuxtLink>
             <button
@@ -682,6 +682,7 @@ definePageMeta({ layout: 'default', sanctum: { authOnly: true } })
 useHead({ title: 'Tender' })
 
 const { can, canEdit, guardPage } = useCheckPermission('petenders')
+const canAccessAwards = computed(() => can('can.access.awards'))
 const {
   getTender,
   getTenderWorkflowActions,

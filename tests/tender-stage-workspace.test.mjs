@@ -10,7 +10,7 @@ const { descriptor } = parse(pageSource);
 const awardPanelUrl = new URL('../app/components/tenders/AwardChallengePanel.vue', import.meta.url);
 const awardPanelSource = fs.readFileSync(awardPanelUrl, 'utf8');
 const { descriptor: awardPanelDescriptor } = parse(awardPanelSource);
-const awardWorkspaceUrl = new URL('../app/pages/tenders/awards/[uuid].vue', import.meta.url);
+const awardWorkspaceUrl = new URL('../app/pages/awards/[uuid].vue', import.meta.url);
 const awardWorkspaceSource = fs.readFileSync(awardWorkspaceUrl, 'utf8');
 const { descriptor: awardWorkspaceDescriptor } = parse(awardWorkspaceSource);
 const lcsApiSource = fs.readFileSync(new URL('../app/features/least-cost-selection/api.js', import.meta.url), 'utf8');
@@ -31,7 +31,8 @@ test('organizes tender detail into stage-specific workspaces', () => {
   assert.deepEqual(stages.find(stage => stage.key === 'AWARD').statuses, ['EVALUATED', 'INTENTION_TO_AWARD', 'STANDSTILL', 'AWARDED']);
   assert.equal(pageSource.includes("const awardTab = { key: 'award'"), false);
   assert.equal(pageSource.includes('TendersAwardChallengePanel'), false);
-  assert.ok(pageSource.includes('`/tenders/awards/${uuid}`'));
+  assert.ok(pageSource.includes('`/awards/${uuid}`'));
+  assert.ok(pageSource.includes("can('can.access.awards')"));
   assert.ok(pageSource.includes("const controlsTab = { key: 'controls', label: 'Procurement controls'"));
   assert.ok(pageSource.includes('historyTab, controlsTab'));
   assert.ok(pageSource.includes("activeTab === 'controls'"));
@@ -87,7 +88,7 @@ test('implements the evaluated award recommendation on the award page', () => {
   assert.ok(awardPanelSource.includes("&& !award.value"));
   assert.ok(awardPanelSource.includes('<LcsFinancialReview'));
   assert.ok(awardPanelSource.includes(':show-summary="false"'));
-  assert.ok(awardPanelSource.includes('canDraftAward && !isLcs'));
+  assert.ok(awardPanelSource.includes('canDraftAward && canCreateAward && !isLcs'));
   assert.ok(awardPanelSource.includes('lcsApi.awardReview(props.tender.uuid)'));
   assert.ok(lcsApiSource.includes('/lcs/award-review'));
   assert.ok(awardPanelSource.includes('<h2 class="text-lg font-semibold">Recommend Award</h2>'));
@@ -99,12 +100,13 @@ test('implements the evaluated award recommendation on the award page', () => {
 });
 
 test('award queue displays the award generation status', () => {
-  const awardQueueSource = fs.readFileSync(new URL('../app/pages/tenders/awards.vue', import.meta.url), 'utf8');
+  const awardQueueSource = fs.readFileSync(new URL('../app/pages/awards/index.vue', import.meta.url), 'utf8');
 
   assert.ok(awardQueueSource.includes('tender.award_queue_status'));
   assert.ok(awardQueueSource.includes("AWAITING_AWARD_GENERATION: 'badge-warning'"));
-  assert.ok(awardQueueSource.includes('`/tenders/awards/${tender.uuid}`'));
+  assert.ok(awardQueueSource.includes('`/awards/${tender.uuid}`'));
   assert.ok(awardQueueSource.includes('Manage award'));
+  assert.ok(awardQueueSource.includes("can('can.access.awards')"));
 });
 
 test('award management is a standalone workspace', () => {
@@ -113,4 +115,12 @@ test('award management is a standalone workspace', () => {
   assert.deepEqual(result.errors, []);
   assert.ok(awardWorkspaceSource.includes('<TendersAwardChallengePanel'));
   assert.ok(awardWorkspaceSource.includes('Award management'));
+  assert.ok(awardWorkspaceSource.includes("guardPage('can.access.awards'"));
+});
+
+test('award actions use dedicated permissions', () => {
+  assert.ok(awardPanelSource.includes("can('can.create.award')"));
+  assert.ok(awardPanelSource.includes("can('can.approve.award')"));
+  assert.ok(awardPanelSource.includes("can('can.finalize.award')"));
+  assert.ok(awardPanelSource.includes("can('can.decide.awardchallenges')"));
 });

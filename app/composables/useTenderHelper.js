@@ -935,6 +935,15 @@ export const useTenderHelper = () => {
     }
   }
 
+  const getTenderAwardWorkspace = async (uuid) => {
+    try {
+      const data = await client(`/api/v1/me/tenders/${uuid}/award/workspace`, { method: 'GET' })
+      return { data: ref(data), error: ref(null) }
+    } catch (err) {
+      return { data: ref(null), error: ref(err) }
+    }
+  }
+
   const getAwardTenders = async ({ page = 1, perPage = 20, year, search } = {}) => {
     try {
       const params = new URLSearchParams({ page: String(page), per_page: String(perPage) })
@@ -1449,6 +1458,7 @@ export const useTenderHelper = () => {
     removeTenderCommitteeMember,
     declareTenderCommitteeConflict,
     getTenderAward,
+    getTenderAwardWorkspace,
     getAwardTenders,
     saveTenderAward,
     publishTenderAward,

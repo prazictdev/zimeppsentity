@@ -31,7 +31,7 @@
           </div>
         </section>
 
-        <form v-if="canDraftAward && !isLcs" class="grid gap-4 rounded-lg border border-base-200 p-4 sm:grid-cols-2" @submit.prevent="saveAward">
+        <form v-if="canDraftAward && canCreateAward && !isLcs" class="grid gap-4 rounded-lg border border-base-200 p-4 sm:grid-cols-2" @submit.prevent="saveAward">
           <div v-if="recommendedResult" class="alert alert-success alert-soft items-start sm:col-span-2">
             <Icon name="lucide:badge-check" class="mt-0.5 h-5 w-5 shrink-0" />
             <div class="min-w-0">
@@ -59,8 +59,8 @@
           <p class="mt-3 whitespace-pre-line text-sm">{{ award.justification }}</p>
           <div v-if="award.standstill_ends_at" class="mt-3 flex items-center gap-2 text-sm"><Icon name="lucide:calendar-clock" class="h-4 w-4 text-warning" /> Standstill ends {{ formatDate(award.standstill_ends_at) }}</div>
           <div class="mt-4 flex flex-wrap justify-end gap-2">
-            <button v-if="award.status === 'DRAFT'" type="button" class="btn btn-warning" :disabled="saving" @click="publishAward"><Icon name="lucide:file-badge" class="h-4 w-4" /> Create official award notice</button>
-            <button v-if="['PUBLISHED', 'STANDSTILL'].includes(award.status)" type="button" class="btn btn-success" :disabled="saving || hasOpenChallenge" @click="finalizeAward"><Icon name="lucide:badge-check" class="h-4 w-4" /> Confirm final award</button>
+            <button v-if="award.status === 'DRAFT' && canApproveAward" type="button" class="btn btn-warning" :disabled="saving" @click="publishAward"><Icon name="lucide:file-badge" class="h-4 w-4" /> Create official award notice</button>
+            <button v-if="['PUBLISHED', 'STANDSTILL'].includes(award.status) && canFinalizeAward" type="button" class="btn btn-success" :disabled="saving || hasOpenChallenge" @click="finalizeAward"><Icon name="lucide:badge-check" class="h-4 w-4" /> Confirm final award</button>
           </div>
         </div>
 
@@ -72,7 +72,7 @@
               <div class="flex flex-wrap items-start justify-between gap-2"><div><p class="font-medium">Challenge {{ challenge.uuid || `#${challenge.id}` }}</p><p class="text-xs text-base-content/50">Lodged {{ formatDate(challenge.lodged_at) }}</p></div><span class="badge" :class="['LODGED', 'UNDER_REVIEW', 'REFERRED'].includes(challenge.status) ? 'badge-warning' : 'badge-neutral'">{{ pretty(challenge.status) }}</span></div>
               <p class="mt-3 whitespace-pre-line text-sm">{{ challenge.grounds }}</p>
               <div v-if="challenge.decision" class="mt-3 rounded bg-base-200/50 p-3 text-sm"><strong>Decision:</strong> {{ challenge.decision }}<p v-if="challenge.remedy"><strong>Remedy:</strong> {{ challenge.remedy }}</p></div>
-              <form v-if="['LODGED', 'UNDER_REVIEW', 'REFERRED'].includes(challenge.status)" class="mt-4 grid gap-2 sm:grid-cols-2" @submit.prevent="decide(challenge)">
+              <form v-if="canDecideAwardChallenges && ['LODGED', 'UNDER_REVIEW', 'REFERRED'].includes(challenge.status)" class="mt-4 grid gap-2 sm:grid-cols-2" @submit.prevent="decide(challenge)">
                 <select v-model="challenge.decision_status" class="select select-sm select-bordered" required><option value="CONCEDED">Concede challenge</option><option value="REJECTED">Reject challenge</option><option value="REFERRED">Refer to PPRA</option><option value="UPHELD">Uphold and order remedy</option></select>
                 <input v-model.trim="challenge.decision_text" class="input input-sm input-bordered" placeholder="Decision reasons" required>
                 <input v-model.trim="challenge.remedy_text" class="input input-sm input-bordered sm:col-span-2" placeholder="Remedy, where applicable">
@@ -92,6 +92,7 @@ import { useLeastCostSelectionApi } from '~/features/least-cost-selection/api'
 
 const props = defineProps({ tender: { type: Object, required: true } })
 const emit = defineEmits(['updated'])
+const { can, guardAction } = useCheckPermission()
 const { getTenderAward, saveTenderAward, publishTenderAward, finalizeTenderAward, getTenderChallenges, decideTenderChallenge, getTenderEvaluationResults } = useTenderHelper()
 const lcsApi = useLeastCostSelectionApi()
 const loading = ref(true)
@@ -105,6 +106,10 @@ const message = ref('')
 const messageOk = ref(true)
 const awardForm = reactive({ supplier_bid_id: null, supplier_company_id: null, supplier_name: '', amount: null, currency_code: 'USD', justification: '' })
 
+const canCreateAward = computed(() => can('can.create.award'))
+const canApproveAward = computed(() => can('can.approve.award'))
+const canFinalizeAward = computed(() => can('can.finalize.award'))
+const canDecideAwardChallenges = computed(() => can('can.decide.awardchallenges'))
 const canDraftAward = computed(() => ['EVALUATED', 'INTENTION_TO_AWARD'].includes(props.tender.status) && !award.value)
 const hasOpenChallenge = computed(() => challenges.value.some(challenge => ['LODGED', 'UNDER_REVIEW', 'REFERRED'].includes(challenge.status)))
 const awardStatusClass = computed(() => award.value?.status === 'FINALIZED' ? 'badge-success' : award.value?.status === 'DRAFT' ? 'badge-warning' : 'badge-info')
@@ -183,12 +188,22 @@ async function perform(operation, successMessage) {
 }
 
 async function saveAward() {
+  if (!guardAction('can.create.award', 'You do not have permission to create award recommendations.')) return
   const { supplier_bid_id: _supplierBidId, ...payload } = awardForm
   await perform(() => saveTenderAward(props.tender.uuid, { ...payload, supplier_company_id: awardForm.supplier_company_id || null }), 'Award recommendation saved.')
 }
-async function publishAward() { await perform(() => publishTenderAward(props.tender.uuid), 'Official award notice created and standstill started.') }
-async function finalizeAward() { await perform(() => finalizeTenderAward(props.tender.uuid), 'Final award confirmed.') }
-async function decide(challenge) { await perform(() => decideTenderChallenge(props.tender.uuid, challenge.uuid || challenge.id, { status: challenge.decision_status, decision: challenge.decision_text, remedy: challenge.remedy_text || null }), 'Challenge decision recorded.') }
+async function publishAward() {
+  if (!guardAction('can.approve.award', 'You do not have permission to approve award notices.')) return
+  await perform(() => publishTenderAward(props.tender.uuid), 'Official award notice created and standstill started.')
+}
+async function finalizeAward() {
+  if (!guardAction('can.finalize.award', 'You do not have permission to finalize awards.')) return
+  await perform(() => finalizeTenderAward(props.tender.uuid), 'Final award confirmed.')
+}
+async function decide(challenge) {
+  if (!guardAction('can.decide.awardchallenges', 'You do not have permission to decide award challenges.')) return
+  await perform(() => decideTenderChallenge(props.tender.uuid, challenge.uuid || challenge.id, { status: challenge.decision_status, decision: challenge.decision_text, remedy: challenge.remedy_text || null }), 'Challenge decision recorded.')
+}
 
 onMounted(load)
 </script>

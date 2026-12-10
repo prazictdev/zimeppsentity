@@ -213,7 +213,7 @@ const kpis = computed(() => [
   { label: 'Awaiting approval', value: stats.value.awaiting_approval ?? 0, caption: 'Require an approval decision', icon: 'lucide:clock-3', color: 'text-amber-700', bg: 'bg-amber-100', to: '/tenders/awaiting-approval' },
   { label: 'Live tenders', value: stats.value.live_tenders ?? 0, caption: 'Open to supplier responses', icon: 'lucide:radio-tower', color: 'text-emerald-700', bg: 'bg-emerald-100', to: '/tenders?status=PUBLISHED' },
   { label: 'In evaluation', value: stats.value.in_evaluation ?? 0, caption: 'Closed, opened or being evaluated', icon: 'lucide:clipboard-check', color: 'text-violet-700', bg: 'bg-violet-100', to: '/tenders?status=UNDER_EVALUATION' },
-  { label: 'Awards', value: stats.value.awarded ?? 0, caption: 'Award and contracting stages', icon: 'lucide:award', color: 'text-rose-700', bg: 'bg-rose-100', to: '/tenders/awards' },
+  { label: 'Awards', value: stats.value.awarded ?? 0, caption: 'Award and contracting stages', icon: 'lucide:award', color: 'text-rose-700', bg: 'bg-rose-100', to: '/awards' },
   ...(can('can.access.peusers')
     ? [{ label: 'Organisation users', value: stats.value.active_users ?? 0, caption: 'Users connected to this account', icon: 'lucide:users', color: 'text-cyan-700', bg: 'bg-cyan-100', to: '/organisationusers' }]
     : []),
