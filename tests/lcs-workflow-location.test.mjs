@@ -45,6 +45,10 @@ test('shortlisting has a standalone workspace while later decisions remain in th
   assert.ok(tenderPage.includes("PMU_REVIEW: 'PMU_REVIEW'"))
   assert.ok(tenderPage.includes("ACCOUNTING_OFFICER_REVIEW: 'ACCOUNTING_OFFICER_REVIEW'"))
   assert.ok(tenderPage.includes("SPOC_REVIEW: 'SPOC_REVIEW'"))
+  assert.ok(tenderPage.includes('const lcsApi = useLeastCostSelectionApi()'))
+  assert.ok(tenderPage.includes('await loadLcsWorkflowState()'))
+  assert.equal(tenderPage.includes("isLcs.value\n  && tender.value?.status === 'UNDER_EVALUATION'"), false)
+  assert.ok(tenderPage.includes("result.data.evaluation.status !== 'APPROVED'"))
 })
 
 test('committee roles show whether the assigned voting user has evaluated', () => {

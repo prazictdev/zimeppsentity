@@ -699,6 +699,7 @@ const {
   generateTenderSbd,
   downloadTenderSbd,
 } = useTenderHelper()
+const lcsApi = useLeastCostSelectionApi()
 
 const route = useRoute()
 const uuid = String(route.params.uuid)
@@ -1029,7 +1030,6 @@ const lcsWorkflowStage = {
   SPOC_NOT_CERTIFIED: 'SPOC_REVIEW',
 }
 const lifecycleStageOverride = computed(() => isLcs.value
-  && tender.value?.status === 'UNDER_EVALUATION'
   && lcsWorkflowStage[lcsEvaluationStatus.value]
   ? lcsWorkflowStage[lcsEvaluationStatus.value]
   : '')
@@ -1180,6 +1180,23 @@ async function loadActions() {
   return workflow?.status
 }
 
+async function loadLcsWorkflowState() {
+  if (!isLcs.value) {
+    lcsEvaluationStatus.value = ''
+    lcsRequiresSpoc.value = false
+    return
+  }
+
+  const result = await lcsApi.workspace(uuid)
+  if (!result.ok) return
+  lcsEvaluationStatus.value = result.data?.evaluation?.status || ''
+  lcsRequiresSpoc.value = Boolean(result.data?.decision_route?.requires_spoc)
+  if (result.data?.evaluation?.status && tender.value?.status === 'EVALUATED' && result.data.evaluation.status !== 'APPROVED') {
+    tender.value = { ...tender.value, status: 'UNDER_EVALUATION' }
+    if (!detailTabs.value.some(tab => tab.key === activeTab.value)) activeTab.value = defaultStageTab.value
+  }
+}
+
 async function loadTransitions() {
   const { data, error } = await getTenderTransitions(uuid)
   if (error.value) return
@@ -1251,7 +1268,9 @@ async function downloadSbd() {
 }
 
 async function refresh() {
-  await Promise.all([loadTender(), loadActions(), loadTransitions()])
+  await loadTender()
+  await loadLcsWorkflowState()
+  await Promise.all([loadActions(), loadTransitions()])
 }
 
 const publicationPollInterval = 20_000
