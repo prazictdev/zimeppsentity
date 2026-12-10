@@ -679,6 +679,8 @@
 </template>
 
 <script setup>
+import { useLeastCostSelectionApi } from '~/features/least-cost-selection/api'
+
 definePageMeta({ layout: 'default', sanctum: { authOnly: true } })
 useHead({ title: 'Tender' })
 
