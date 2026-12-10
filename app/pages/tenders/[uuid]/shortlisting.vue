@@ -16,10 +16,16 @@
             <p v-if="workspace?.tender" class="mt-3 font-medium">{{ workspace.tender.title }}</p>
             <p v-if="workspace?.tender?.reference" class="font-mono text-xs text-base-content/50">{{ workspace.tender.reference }}</p>
           </div>
-          <NuxtLink :to="`/tenders/${tenderUuid}`" class="btn btn-ghost btn-sm self-start">
-            <Icon name="lucide:arrow-left" class="h-4 w-4" />
-            Back to tender
-          </NuxtLink>
+          <div class="flex flex-wrap gap-2 self-start">
+            <button v-if="workspace?.actors?.is_chairperson" type="button" class="btn btn-outline btn-sm" @click="bidderReviewDialog?.open()">
+              <Icon name="lucide:scan-search" class="h-4 w-4" />
+              Review bidder responses
+            </button>
+            <NuxtLink :to="`/tenders/${tenderUuid}`" class="btn btn-ghost btn-sm">
+              <Icon name="lucide:arrow-left" class="h-4 w-4" />
+              Back to tender
+            </NuxtLink>
+          </div>
         </div>
       </div>
     </header>
@@ -56,6 +62,13 @@
       @back="navigateTo(`/tenders/${tenderUuid}`)"
       @submitted="handleSubmitted"
     />
+
+    <LcsBidderResponseReview
+      v-if="workspace"
+      ref="bidderReviewDialog"
+      :tender-uuid="tenderUuid"
+      :workspace="workspace"
+    />
   </div>
 </template>
 
@@ -72,6 +85,7 @@ const api = useLeastCostSelectionApi()
 const loading = ref(true)
 const errorMessage = ref('')
 const workspace = ref(null)
+const bidderReviewDialog = ref(null)
 const humanize = value => String(value || 'unknown stage').replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase())
 
 async function load() {

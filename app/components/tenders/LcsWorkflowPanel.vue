@@ -8,9 +8,14 @@
         </div>
         <p class="mt-1 text-sm text-base-content/60">Individual assessments are completed in My Evaluations. Shortlisting and approvals continue here.</p>
       </div>
-      <button v-if="workspace.minutes_url" type="button" class="btn btn-outline btn-sm self-start sm:self-auto" @click="openMinutes">
-        <Icon name="lucide:file-text" class="h-4 w-4" />View committee minutes
-      </button>
+      <div class="flex flex-wrap gap-2 self-start sm:self-auto">
+        <button v-if="canReviewResponses" type="button" class="btn btn-outline btn-sm" @click="bidderReviewDialog?.open()">
+          <Icon name="lucide:scan-search" class="h-4 w-4" />Review bidder responses
+        </button>
+        <button v-if="workspace.minutes_url" type="button" class="btn btn-outline btn-sm" @click="openMinutes">
+          <Icon name="lucide:file-text" class="h-4 w-4" />View committee minutes
+        </button>
+      </div>
     </header>
 
     <div class="space-y-4 p-4 sm:p-5">
@@ -75,6 +80,12 @@
       <div v-else-if="evaluation.status === 'SPOC_NOT_CERTIFIED'" role="alert" class="alert alert-error"><Icon name="lucide:circle-x" class="h-5 w-5" /><span>SPOC did not certify this recommendation. Award actions remain locked.</span></div>
       <div v-else-if="evaluation.status === 'APPROVED'" role="alert" class="alert alert-success"><Icon name="lucide:award" class="h-5 w-5" /><span>The award recommendation has been approved.</span></div>
     </div>
+
+    <LcsBidderResponseReview
+      ref="bidderReviewDialog"
+      :tender-uuid="tender.uuid"
+      :workspace="workspace"
+    />
   </section>
 </template>
 
@@ -92,8 +103,14 @@ const message = ref('')
 const messageOk = ref(false)
 const pmuComments = ref('')
 const aoComments = ref('')
+const bidderReviewDialog = ref(null)
 const evaluation = computed(() => workspace.value?.evaluation ?? null)
 const votingMembers = computed(() => (workspace.value?.committee ?? []).filter(member => member.is_voting))
+const canReviewResponses = computed(() => Boolean(
+  workspace.value?.actors?.is_chairperson
+  || workspace.value?.actors?.is_pmu_member
+  || workspace.value?.actors?.is_accounting_officer,
+))
 const requiresSpoc = computed(() => workspace.value?.decision_route?.requires_spoc !== undefined
   ? Boolean(workspace.value.decision_route.requires_spoc)
   : Boolean(evaluation.value?.spoc_required_at_preparation || evaluation.value?.spoc_required_after_evaluation))

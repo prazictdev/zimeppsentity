@@ -9,8 +9,10 @@ const workflowPanel = read('../app/components/tenders/LcsWorkflowPanel.vue')
 const committeePanel = read('../app/components/tenders/LcsCommitteePanel.vue')
 const tenderPage = read('../app/pages/tenders/[uuid]/index.vue')
 const shortlistingPage = read('../app/pages/tenders/[uuid]/shortlisting.vue')
+const bidderReview = read('../app/components/LcsBidderResponseReview.vue')
+const responseTable = read('../app/components/lcs/ResponseTable.vue')
 
-for (const [name, source] of [['individual evaluation', individualPage], ['tender workflow', workflowPanel], ['committee status', committeePanel], ['standalone shortlisting', shortlistingPage]]) {
+for (const [name, source] of [['individual evaluation', individualPage], ['tender workflow', workflowPanel], ['committee status', committeePanel], ['standalone shortlisting', shortlistingPage], ['bidder response review', bidderReview], ['response table', responseTable]]) {
   test(`${name} template compiles`, () => {
     const { descriptor } = parse(source)
     const result = compileTemplate({ source: descriptor.template.content, filename: name, id: name.replaceAll(' ', '-') })
@@ -24,6 +26,21 @@ test('personal workspace stops after the individual evaluation', () => {
   assert.equal(individualPage.includes('LcsChairShortlist'), false)
   assert.equal(individualPage.includes('PMU financial review'), false)
   assert.equal(individualPage.includes('Accounting Officer decision'), false)
+})
+
+test('authorised workflow actors can review every bidder response and committee evaluation', () => {
+  assert.ok(workflowPanel.includes('Review bidder responses'))
+  assert.ok(workflowPanel.includes('workspace.value?.actors?.is_chairperson'))
+  assert.ok(workflowPanel.includes('workspace.value?.actors?.is_pmu_member'))
+  assert.ok(workflowPanel.includes('workspace.value?.actors?.is_accounting_officer'))
+  assert.ok(workflowPanel.includes('<LcsBidderResponseReview'))
+  assert.ok(shortlistingPage.includes('Review bidder responses'))
+  assert.ok(shortlistingPage.includes('<LcsBidderResponseReview'))
+  assert.ok(bidderReview.includes('api.chairResponses'))
+  assert.ok(bidderReview.includes('api.documents'))
+  assert.ok(bidderReview.includes('Committee evaluations'))
+  assert.ok(bidderReview.includes('Submitted bidder response'))
+  assert.ok(bidderReview.includes('Not evaluated'))
 })
 
 test('shortlisting has a standalone workspace while later decisions remain in the tender workflow', () => {
