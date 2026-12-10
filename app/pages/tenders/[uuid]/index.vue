@@ -216,6 +216,7 @@
             :tender="tender"
             @updated="refresh"
             @status="lcsEvaluationStatus = $event"
+            @requires-spoc="lcsRequiresSpoc = $event"
           />
         </template>
 
@@ -744,6 +745,7 @@ const evaluationStructureReason = computed(() => evaluationStructure.value.reaso
     : 'This procurement requires the statutory evaluation committee.'))
 const isLcs = computed(() => !usesRfqOfficerWorkflow.value && ['LCS', 'LEAST_COST_SELECTION'].includes(String(tender.value?.bidevaluationmethod?.code || tender.value?.evaluationcriterion?.code || '').toUpperCase()))
 const lcsEvaluationStatus = ref('')
+const lcsRequiresSpoc = ref(false)
 const evaluationMethodName = computed(() => tender.value?.bidevaluationmethod?.name || tender.value?.evaluationcriterion?.name || 'Not specified')
 const evaluationMethodCode = computed(() => tender.value?.bidevaluationmethod?.code || tender.value?.evaluationcriterion?.code || '')
 const lifecycleProfile = computed(() => resolveTenderLifecycle({
@@ -751,7 +753,9 @@ const lifecycleProfile = computed(() => resolveTenderLifecycle({
   procurementMethodName: tender.value?.procurementmethod?.name,
   evaluationMethodCode: evaluationMethodCode.value,
 }))
-const stageDefinitions = computed(() => lifecycleProfile.value.stages)
+const stageDefinitions = computed(() => lifecycleProfile.value.stages.filter(stage => !(
+  isLcs.value && stage.key === 'SPOC_REVIEW' && !lcsRequiresSpoc.value
+)))
 const openingRecord = computed(() => tender.value?.bid_opening_record ?? null)
 const openerName = computed(() => userName(openingRecord.value?.opener))
 const canEvaluate = computed(() => can('can.evaluate.petenders'))
@@ -1016,11 +1020,18 @@ const STATUS_ORDER = [
   'CONTRACTED',
 ]
 
-const lcsShortlistingStatuses = ['CHAIR_REVIEW', 'PMU_REVIEW', 'ACCOUNTING_OFFICER_REVIEW', 'SPOC_FEE_PENDING', 'SPOC_REVIEW', 'APPROVED']
+const lcsWorkflowStage = {
+  CHAIR_REVIEW: 'SHORTLISTING',
+  PMU_REVIEW: 'PMU_REVIEW',
+  ACCOUNTING_OFFICER_REVIEW: 'ACCOUNTING_OFFICER_REVIEW',
+  SPOC_FEE_PENDING: 'SPOC_REVIEW',
+  SPOC_REVIEW: 'SPOC_REVIEW',
+  SPOC_NOT_CERTIFIED: 'SPOC_REVIEW',
+}
 const lifecycleStageOverride = computed(() => isLcs.value
   && tender.value?.status === 'UNDER_EVALUATION'
-  && lcsShortlistingStatuses.includes(lcsEvaluationStatus.value)
-  ? 'SHORTLISTING'
+  && lcsWorkflowStage[lcsEvaluationStatus.value]
+  ? lcsWorkflowStage[lcsEvaluationStatus.value]
   : '')
 const currentStage = computed(() => stageDefinitions.value.find(stage => stage.key === lifecycleStageOverride.value)
   || stageDefinitions.value.find(stage => stage.statuses.includes(
@@ -1028,7 +1039,13 @@ const currentStage = computed(() => stageDefinitions.value.find(stage => stage.k
   )) || {
   key: 'EXCEPTION', label: prettyStatus(tender.value?.status || 'Tender'), icon: 'lucide:triangle-alert', statuses: [], summary: 'Review the current tender status and available recovery or control actions.',
 })
-const isEvaluationWorkspaceStage = computed(() => ['EVALUATION', 'SHORTLISTING'].includes(currentStage.value.key))
+const isEvaluationWorkspaceStage = computed(() => [
+  'EVALUATION',
+  'SHORTLISTING',
+  'PMU_REVIEW',
+  'ACCOUNTING_OFFICER_REVIEW',
+  'SPOC_REVIEW',
+].includes(currentStage.value.key))
 const currentStageNumber = computed(() => Math.max(1, stageDefinitions.value.findIndex(stage => stage.key === currentStage.value.key) + 1))
 const stageTrack = computed(() => {
   const currentIndex = STATUS_ORDER.indexOf(tender.value?.status)

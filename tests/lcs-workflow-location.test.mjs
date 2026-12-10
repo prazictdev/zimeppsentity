@@ -36,10 +36,15 @@ test('shortlisting has a standalone workspace while later decisions remain in th
   assert.ok(workflowPanel.includes('PMU financial review'))
   assert.ok(workflowPanel.includes('Accounting Officer decision'))
   assert.ok(tenderPage.includes('<TendersLcsWorkflowPanel'))
-  assert.ok(workflowPanel.includes("defineEmits(['updated', 'status'])"))
+  assert.ok(workflowPanel.includes("defineEmits(['updated', 'status', 'requires-spoc'])"))
   assert.ok(workflowPanel.includes("emit('status'"))
+  assert.ok(workflowPanel.includes("emit('requires-spoc'"))
   assert.ok(tenderPage.includes("@status=\"lcsEvaluationStatus = $event\""))
+  assert.ok(tenderPage.includes("@requires-spoc=\"lcsRequiresSpoc = $event\""))
   assert.ok(tenderPage.includes("'SHORTLISTING'"))
+  assert.ok(tenderPage.includes("PMU_REVIEW: 'PMU_REVIEW'"))
+  assert.ok(tenderPage.includes("ACCOUNTING_OFFICER_REVIEW: 'ACCOUNTING_OFFICER_REVIEW'"))
+  assert.ok(tenderPage.includes("SPOC_REVIEW: 'SPOC_REVIEW'"))
 })
 
 test('committee roles show whether the assigned voting user has evaluated', () => {

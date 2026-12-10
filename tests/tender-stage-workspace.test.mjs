@@ -45,9 +45,12 @@ test('derives lifecycle labels from procurement and evaluation methods', () => {
 
   const competitive = resolveTenderLifecycle({ procurementMethodName: 'Competitive Bidding', evaluationMethodCode: 'LCS' });
   assert.equal(competitive.stages.find(stage => stage.key === 'EVALUATION').label, 'Least-cost evaluation');
-  assert.deepEqual(competitive.stages.map(stage => stage.key), ['PREPARATION', 'GOVERNANCE', 'MARKET', 'OPENING', 'EVALUATION', 'SHORTLISTING', 'AWARD', 'CONTRACT']);
+  assert.deepEqual(competitive.stages.map(stage => stage.key), ['PREPARATION', 'GOVERNANCE', 'MARKET', 'OPENING', 'EVALUATION', 'SHORTLISTING', 'PMU_REVIEW', 'ACCOUNTING_OFFICER_REVIEW', 'SPOC_REVIEW', 'AWARD', 'CONTRACT']);
   assert.equal(competitive.stages.find(stage => stage.key === 'SHORTLISTING').label, 'Shortlisting');
   assert.match(competitive.stages.find(stage => stage.key === 'SHORTLISTING').summary, /chairperson/i);
+  assert.equal(competitive.stages.find(stage => stage.key === 'PMU_REVIEW').label, 'PMU review');
+  assert.equal(competitive.stages.find(stage => stage.key === 'ACCOUNTING_OFFICER_REVIEW').label, 'Accounting Officer');
+  assert.equal(competitive.stages.find(stage => stage.key === 'SPOC_REVIEW').label, 'SPOC review');
 
   for (const [code, expectedAward] of [['FBS', 'Recommendation & award'], ['CQS', 'Negotiation & award'], ['SSS', 'Negotiation & award']]) {
     const profile = resolveTenderLifecycle({ procurementMethodCode: 'RFP', evaluationMethodCode: code });

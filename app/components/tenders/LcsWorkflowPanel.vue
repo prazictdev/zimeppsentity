@@ -72,6 +72,7 @@
       <div v-else-if="evaluation.status === 'ACCOUNTING_OFFICER_REVIEW'" role="alert" class="alert alert-info"><Icon name="lucide:clock-3" class="h-5 w-5" /><span>The recommendation is awaiting the Accounting Officer’s decision.</span></div>
       <div v-else-if="evaluation.status === 'SPOC_FEE_PENDING'" role="alert" class="alert alert-warning"><Icon name="lucide:receipt-text" class="h-5 w-5" /><span>SPOC fees are awaiting payment: {{ workspace.spoc_fees.paid }} of {{ workspace.spoc_fees.total }} bidders paid.</span></div>
       <div v-else-if="evaluation.status === 'SPOC_REVIEW'" role="alert" class="alert alert-info"><Icon name="lucide:landmark" class="h-5 w-5" /><span>The recommendation is awaiting SPOC review.</span></div>
+      <div v-else-if="evaluation.status === 'SPOC_NOT_CERTIFIED'" role="alert" class="alert alert-error"><Icon name="lucide:circle-x" class="h-5 w-5" /><span>SPOC did not certify this recommendation. Award actions remain locked.</span></div>
       <div v-else-if="evaluation.status === 'APPROVED'" role="alert" class="alert alert-success"><Icon name="lucide:award" class="h-5 w-5" /><span>The award recommendation has been approved.</span></div>
     </div>
   </section>
@@ -83,7 +84,7 @@ import LcsFinancialReview from '~/components/LcsFinancialReview.vue'
 import { useLeastCostSelectionApi } from '~/features/least-cost-selection/api'
 
 const props = defineProps({ tender: { type: Object, required: true } })
-const emit = defineEmits(['updated', 'status'])
+const emit = defineEmits(['updated', 'status', 'requires-spoc'])
 const api = useLeastCostSelectionApi()
 const workspace = ref(null)
 const saving = ref(false)
@@ -103,6 +104,7 @@ async function load() {
   if (result.ok) {
     workspace.value = result.data
     emit('status', result.data?.evaluation?.status || '')
+    emit('requires-spoc', Boolean(result.data?.decision_route?.requires_spoc))
   }
 }
 
