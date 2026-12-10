@@ -983,6 +983,15 @@ export const useTenderHelper = () => {
     }
   }
 
+  const reverseTenderAward = async (uuid, reason) => {
+    try {
+      const data = await client(`/api/v1/me/tenders/${uuid}/award/reverse`, { method: 'POST', body: { reason } })
+      return { data: ref(data), status: ref(true), error: ref(null) }
+    } catch (err) {
+      return { data: ref(null), status: ref(false), error: ref(err) }
+    }
+  }
+
   const getTenderChallenges = async (uuid) => {
     try {
       const data = await client(`/api/v1/me/tenders/${uuid}/challenges`, { method: 'GET' })
@@ -1463,6 +1472,7 @@ export const useTenderHelper = () => {
     saveTenderAward,
     publishTenderAward,
     finalizeTenderAward,
+    reverseTenderAward,
     getTenderChallenges,
     createTenderChallenge,
     decideTenderChallenge,

@@ -118,11 +118,16 @@ test('award management is a standalone workspace', () => {
 
   assert.deepEqual(result.errors, []);
   assert.ok(awardWorkspaceSource.includes('<TendersAwardChallengePanel'));
-  assert.ok(awardWorkspaceSource.includes('Award management'));
+  assert.ok(awardWorkspaceSource.includes('Award details'));
   assert.ok(awardWorkspaceSource.includes('Award details'));
   assert.ok(awardWorkspaceSource.includes('tender.value?.scoped_awards'));
   assert.ok(awardWorkspaceSource.includes('<th>Lot</th>'));
   assert.ok(awardWorkspaceSource.includes('<th>Awarded to</th>'));
+  assert.ok(awardWorkspaceSource.includes('View awarded products'));
+  assert.ok(awardWorkspaceSource.includes('productAwardGroups'));
+  assert.ok(awardWorkspaceSource.includes("can('can.reverse.award')"));
+  assert.ok(awardWorkspaceSource.includes('reverseTenderAward(tender.value.uuid'));
+  assert.ok(awardWorkspaceSource.includes('Reverse award'));
   assert.ok(awardWorkspaceSource.includes("guardPage('can.access.awards'"));
 });
 
