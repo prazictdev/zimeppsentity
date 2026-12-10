@@ -91,9 +91,11 @@ test('implements the evaluated award recommendation on the award page', () => {
   assert.ok(awardPanelSource.includes('canDraftAward && canCreateAward && !isLcs'));
   assert.ok(awardPanelSource.includes('lcsApi.awardReview(props.tender.uuid)'));
   assert.ok(lcsApiSource.includes('/lcs/award-review'));
-  assert.ok(awardPanelSource.includes("hideAwardSummary ? 'Award actions' : 'Recommend Award'"));
+  assert.ok(awardPanelSource.includes('>Recommend Award</h2>'));
   assert.ok(awardPanelSource.includes('Create official award notice'));
   assert.ok(awardPanelSource.includes('publishTenderAward(props.tender.uuid)'));
+  assert.equal(awardPanelSource.includes('Award actions'), false);
+  assert.equal(awardPanelSource.includes('System evaluated'), false);
   assert.equal(awardPanelSource.includes('Issue proposed award'), false);
   assert.equal(awardPanelSource.includes('Award, standstill and challenges'), false);
   assert.equal(awardPanelSource.includes('Current award recommendation'), false);
@@ -133,6 +135,12 @@ test('award management is a standalone workspace', () => {
   assert.ok(awardWorkspaceSource.includes('<th class="text-right">Unit price</th>'));
   assert.ok(awardWorkspaceSource.includes('award.items'));
   assert.equal(awardWorkspaceSource.includes('View awarded products'), false);
+  assert.ok(awardWorkspaceSource.includes('Create official award notice'));
+  assert.ok(awardWorkspaceSource.includes('Confirm final award'));
+  assert.ok(awardWorkspaceSource.includes('publishTenderAward(tender.value.uuid)'));
+  assert.ok(awardWorkspaceSource.includes('finalizeTenderAward(tender.value.uuid)'));
+  assert.ok(awardWorkspaceSource.includes('@challenge-state="setChallengeState"'));
+  assert.ok(awardPanelSource.includes('shouldShowChallenges'));
   assert.ok(awardWorkspaceSource.includes("can('can.reverse.award')"));
   assert.ok(awardWorkspaceSource.includes('reverseTenderAward(tender.value.uuid'));
   assert.ok(awardWorkspaceSource.includes('Reverse award'));

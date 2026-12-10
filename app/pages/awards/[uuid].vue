@@ -27,6 +27,8 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="badge badge-sm" :class="queueStatusClass(tender.award_queue_status)">{{ label(tender.award_queue_status) }}</span>
+            <button v-if="canPublishAward" type="button" class="btn btn-warning btn-sm" :disabled="awardActionSaving" @click="createOfficialNotice"><span v-if="awardActionSaving" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:file-badge" class="h-4 w-4" />Create official award notice</button>
+            <button v-if="canConfirmFinalAward" type="button" class="btn btn-success btn-sm" :disabled="awardActionSaving || !challengeState.loaded || challengeState.hasOpenChallenge" @click="confirmFinalAward"><span v-if="awardActionSaving" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:badge-check" class="h-4 w-4" />Confirm final award</button>
             <button v-if="canReverseCurrentAward" type="button" class="btn btn-error btn-outline btn-sm" @click="reverseDialog?.showModal()"><Icon name="lucide:undo-2" class="h-4 w-4" />Reverse award</button>
           </div>
         </div>
@@ -72,7 +74,7 @@
         <div v-else class="p-5"><div role="status" class="alert"><Icon name="lucide:info" class="h-5 w-5" /><span>No award recommendation has been recorded yet.</span></div></div>
       </section>
 
-      <TendersAwardChallengePanel :tender="tender" hide-award-summary @updated="loadTender" />
+      <TendersAwardChallengePanel :key="`${tender.uuid}:${tender.award?.status || 'none'}`" :tender="tender" hide-award-summary @challenge-state="setChallengeState" @updated="loadTender" />
     </template>
 
     <dialog ref="reverseDialog" class="modal">
@@ -94,24 +96,30 @@ definePageMeta({ layout: 'default', sanctum: { authOnly: true } })
 useHead({ title: 'Award details' })
 const route = useRoute()
 const { can, guardPage, guardAction } = useCheckPermission()
-const { getTenderAwardWorkspace, reverseTenderAward } = useTenderHelper()
+const { getTenderAwardWorkspace, publishTenderAward, finalizeTenderAward, reverseTenderAward } = useTenderHelper()
 const canAccessAwards = computed(() => can('can.access.awards'))
 const canAccessTenders = computed(() => can('can.access.petenders'))
+const canApproveAward = computed(() => can('can.approve.award'))
+const canFinalizeAward = computed(() => can('can.finalize.award'))
 const canReverseAward = computed(() => can('can.reverse.award'))
 const tender = ref(null)
 const loading = ref(true)
 const reversing = ref(false)
+const awardActionSaving = ref(false)
 const loadError = ref('')
 const actionMessage = ref('')
 const actionSucceeded = ref(false)
 const reversalReason = ref('')
 const reverseDialog = ref(null)
+const challengeState = ref({ loaded: false, hasOpenChallenge: false })
 const label = value => String(value || '').replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase())
 const queueStatusClass = status => ({ AWAITING_AWARD_RECOMMENDATION: 'badge-ghost', AWAITING_AWARD_GENERATION: 'badge-warning', AWAITING_FINAL_AWARD: 'badge-info', AWARD_GENERATED: 'badge-success' }[status] || 'badge-ghost')
 const money = (amount, currency = 'USD') => new Intl.NumberFormat('en-ZW', { style: 'currency', currency: currency || 'USD' }).format(Number(amount || 0))
 const quantity = value => value == null ? '—' : new Intl.NumberFormat('en-ZW', { maximumFractionDigits: 2 }).format(Number(value))
 const scopedAwards = computed(() => tender.value?.scoped_awards ?? [])
 const isProductBasedAward = computed(() => String(tender.value?.response_rules || '').toUpperCase() === 'SELECTED')
+const canPublishAward = computed(() => tender.value?.award?.status === 'DRAFT' && canApproveAward.value)
+const canConfirmFinalAward = computed(() => ['PUBLISHED', 'STANDSTILL'].includes(tender.value?.award?.status) && canFinalizeAward.value)
 const canReverseCurrentAward = computed(() => canReverseAward.value && tender.value?.award?.status === 'PUBLISHED' && tender.value?.status === 'STANDSTILL')
 const productAwards = computed(() => scopedAwards.value.filter(award => award.type === 'PRODUCT').map(award => ({
   key: award.key,
@@ -147,12 +155,37 @@ const lotAwards = computed(() => {
 async function loadTender() {
   loading.value = true
   loadError.value = ''
+  challengeState.value = { loaded: false, hasOpenChallenge: false }
   try {
     const { data, error } = await getTenderAwardWorkspace(String(route.params.uuid))
     if (error.value) { loadError.value = error.value?.data?.message || 'The award workspace could not be loaded.'; return }
     tender.value = data.value?.data ?? null
     if (!tender.value) loadError.value = 'Tender not found.'
   } finally { loading.value = false }
+}
+
+function setChallengeState(state) {
+  challengeState.value = state
+}
+
+async function performAwardAction(permission, operation, successMessage) {
+  if (!guardAction(permission, 'You do not have permission to perform this award action.')) return
+  awardActionSaving.value = true
+  actionMessage.value = ''
+  try {
+    const { data, status, error } = await operation()
+    actionSucceeded.value = status.value
+    actionMessage.value = status.value ? data.value?.message || successMessage : error.value?.data?.message || 'The award action failed.'
+    if (status.value) await loadTender()
+  } finally { awardActionSaving.value = false }
+}
+
+async function createOfficialNotice() {
+  await performAwardAction('can.approve.award', () => publishTenderAward(tender.value.uuid), 'Official award notice created and standstill started.')
+}
+
+async function confirmFinalAward() {
+  await performAwardAction('can.finalize.award', () => finalizeTenderAward(tender.value.uuid), 'Final award confirmed.')
 }
 
 async function reverseAward() {

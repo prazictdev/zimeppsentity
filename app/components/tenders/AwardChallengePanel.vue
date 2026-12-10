@@ -1,14 +1,13 @@
 <template>
-  <section class="card border border-base-200 bg-base-100 shadow-sm">
+  <section v-if="!hideAwardSummary || shouldShowChallenges" class="card border border-base-200 bg-base-100 shadow-sm">
     <div class="card-body gap-5 p-4 sm:p-5">
-      <header class="flex items-center justify-between gap-3 border-b border-base-200 pb-4">
+      <header v-if="!hideAwardSummary" class="flex items-center justify-between gap-3 border-b border-base-200 pb-4">
         <div class="flex items-center gap-3">
           <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning">
             <Icon name="lucide:award" class="h-5 w-5" />
           </div>
-          <h2 class="text-lg font-semibold">{{ hideAwardSummary ? 'Award actions' : 'Recommend Award' }}</h2>
+          <h2 class="text-lg font-semibold">Recommend Award</h2>
         </div>
-        <span v-if="isLcs" class="badge badge-success badge-soft shrink-0"><Icon name="lucide:calculator" class="h-3.5 w-3.5" />System evaluated</span>
       </header>
 
       <div v-if="message" class="alert py-2" :class="messageOk ? 'alert-success' : 'alert-error'">
@@ -64,14 +63,10 @@
           </div>
         </div>
 
-        <div v-if="hideAwardSummary && award && (canPublishAward || canConfirmFinalAward)" class="flex flex-wrap justify-end gap-2">
-          <button v-if="canPublishAward" type="button" class="btn btn-warning btn-sm" :disabled="saving" @click="publishAward"><Icon name="lucide:file-badge" class="h-4 w-4" />Create official award notice</button>
-          <button v-if="canConfirmFinalAward" type="button" class="btn btn-success btn-sm" :disabled="saving || hasOpenChallenge" @click="finalizeAward"><Icon name="lucide:badge-check" class="h-4 w-4" />Confirm final award</button>
-        </div>
-
-        <div>
+        <div v-if="!hideAwardSummary || shouldShowChallenges">
           <div class="mb-2 flex items-center justify-between"><h3 class="text-sm font-semibold">Challenges and reviews</h3><span class="badge badge-ghost">{{ challenges.length }}</span></div>
-          <div v-if="challenges.length === 0" class="rounded-lg border border-dashed border-base-300 p-5 text-center text-sm text-base-content/50">No challenge has been lodged.</div>
+          <div v-if="challengeLoadError" role="alert" class="alert alert-error alert-soft"><Icon name="lucide:triangle-alert" class="h-5 w-5" /><span>{{ challengeLoadError }}</span></div>
+          <div v-else-if="challenges.length === 0" class="rounded-lg border border-dashed border-base-300 p-5 text-center text-sm text-base-content/50">No challenge has been lodged.</div>
           <div v-else class="space-y-3">
             <article v-for="challenge in challenges" :key="challenge.uuid || challenge.id" class="rounded-lg border border-base-200 p-4">
               <div class="flex flex-wrap items-start justify-between gap-2"><div><p class="font-medium">Challenge {{ challenge.uuid || `#${challenge.id}` }}</p><p class="text-xs text-base-content/50">Lodged {{ formatDate(challenge.lodged_at) }}</p></div><span class="badge" :class="['LODGED', 'UNDER_REVIEW', 'REFERRED'].includes(challenge.status) ? 'badge-warning' : 'badge-neutral'">{{ pretty(challenge.status) }}</span></div>
@@ -99,7 +94,7 @@ const props = defineProps({
   tender: { type: Object, required: true },
   hideAwardSummary: { type: Boolean, default: false },
 })
-const emit = defineEmits(['updated'])
+const emit = defineEmits(['updated', 'challenge-state'])
 const { can, guardAction } = useCheckPermission()
 const { getTenderAward, saveTenderAward, publishTenderAward, finalizeTenderAward, getTenderChallenges, decideTenderChallenge, getTenderEvaluationResults } = useTenderHelper()
 const lcsApi = useLeastCostSelectionApi()
@@ -110,6 +105,7 @@ const challenges = ref([])
 const evaluationResults = ref([])
 const lcsFinancialReview = ref(null)
 const lcsReviewError = ref('')
+const challengeLoadError = ref('')
 const message = ref('')
 const messageOk = ref(true)
 const awardForm = reactive({ supplier_bid_id: null, supplier_company_id: null, supplier_name: '', amount: null, currency_code: 'USD', justification: '' })
@@ -120,8 +116,7 @@ const canFinalizeAward = computed(() => can('can.finalize.award'))
 const canDecideAwardChallenges = computed(() => can('can.decide.awardchallenges'))
 const canDraftAward = computed(() => ['EVALUATED', 'INTENTION_TO_AWARD'].includes(props.tender.status) && !award.value)
 const hasOpenChallenge = computed(() => challenges.value.some(challenge => ['LODGED', 'UNDER_REVIEW', 'REFERRED'].includes(challenge.status)))
-const canPublishAward = computed(() => award.value?.status === 'DRAFT' && canApproveAward.value)
-const canConfirmFinalAward = computed(() => ['PUBLISHED', 'STANDSTILL'].includes(award.value?.status) && canFinalizeAward.value)
+const shouldShowChallenges = computed(() => challenges.value.length > 0 || ['PUBLISHED', 'STANDSTILL', 'FINALIZED'].includes(award.value?.status))
 const awardStatusClass = computed(() => award.value?.status === 'FINALIZED' ? 'badge-success' : award.value?.status === 'DRAFT' ? 'badge-warning' : 'badge-info')
 const passedResults = computed(() => evaluationResults.value.filter(result => result.passed))
 const recommendedResult = computed(() => passedResults.value.find(result => result.recommended) ?? null)
@@ -158,16 +153,18 @@ function applyEvaluationRecommendation() {
 async function load() {
   loading.value = true
   lcsReviewError.value = ''
+  challengeLoadError.value = ''
   try {
     const [awardResult, challengeResult, resultsResult, lcsResult] = await Promise.all([
       getTenderAward(props.tender.uuid),
       getTenderChallenges(props.tender.uuid),
-      getTenderEvaluationResults(props.tender.uuid),
+      props.hideAwardSummary ? Promise.resolve(null) : getTenderEvaluationResults(props.tender.uuid),
       isLcs.value && !props.hideAwardSummary ? lcsApi.awardReview(props.tender.uuid) : Promise.resolve(null),
     ])
     hydrateAward(awardResult.data.value?.data ?? null)
     challenges.value = (challengeResult.data.value?.data ?? []).map(challenge => ({ ...challenge, decision_status: 'CONCEDED', decision_text: '', remedy_text: '' }))
-    evaluationResults.value = resultsResult.data.value?.data ?? []
+    challengeLoadError.value = challengeResult.error.value ? challengeResult.error.value?.data?.message || 'Challenges and reviews could not be loaded.' : ''
+    evaluationResults.value = resultsResult?.data.value?.data ?? []
     if (isLcs.value) {
       lcsFinancialReview.value = lcsResult?.ok ? lcsResult.data : null
       lcsReviewError.value = lcsResult?.ok ? '' : lcsResult?.error || 'The least-cost award comparison could not be loaded.'
@@ -176,6 +173,7 @@ async function load() {
     }
     if (award.value?.supplier_company_id) awardForm.supplier_bid_id = evaluationResults.value.find(result => Number(result.supplier_bid?.company?.id) === Number(award.value.supplier_company_id))?.supplier_bid_id ?? null
     applyEvaluationRecommendation()
+    emit('challenge-state', { loaded: !challengeLoadError.value, hasOpenChallenge: hasOpenChallenge.value })
   } finally { loading.value = false }
 }
 
