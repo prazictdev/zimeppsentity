@@ -1,46 +1,54 @@
 <template>
-  <section class="card border border-base-200 bg-base-100 shadow-sm">
-    <div class="card-body gap-5 p-4 sm:p-5">
-      <header class="flex flex-wrap items-start justify-between gap-3">
-        <div class="flex gap-3">
-          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-info/10 text-info"><Icon name="lucide:users" class="h-5 w-5" /></div>
-          <div><h2 class="font-semibold">Tender evaluation committee</h2><p class="text-sm text-base-content/60">{{ committeeSourceDescription }}</p></div>
+  <section class="overflow-hidden rounded-xl border border-base-200 bg-base-100">
+    <header class="flex flex-col gap-4 border-b border-base-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-lg font-semibold">Evaluation committee</h2>
+          <span class="badge badge-ghost badge-sm">{{ committeeSource === 'APP' ? 'APP roster' : 'Entity users' }}</span>
         </div>
-        <NuxtLink to="/evaluations" class="btn btn-outline btn-sm"><Icon name="lucide:clipboard-list" class="h-4 w-4" />My evaluations</NuxtLink>
-      </header>
+        <p class="mt-1 max-w-3xl text-sm text-base-content/60">{{ committeeSourceDescription }}</p>
+      </div>
+      <NuxtLink to="/evaluations" class="btn btn-ghost btn-sm self-start sm:self-auto"><Icon name="lucide:clipboard-list" class="h-4 w-4" />My evaluations</NuxtLink>
+    </header>
+
+    <div class="space-y-4 p-4 sm:p-5">
 
       <div v-if="message" class="alert py-2" :class="messageOk ? 'alert-success' : 'alert-error'"><Icon :name="messageOk ? 'lucide:check-circle-2' : 'lucide:alert-triangle'" class="h-4 w-4" /><span class="text-sm">{{ message }}</span></div>
       <div v-if="loading" class="flex items-center gap-2 text-sm text-base-content/50"><span class="loading loading-spinner loading-sm" />Loading eligible committee users…</div>
 
       <template v-else>
-        <div v-if="configuration.demo_mode" class="alert alert-warning py-2 text-sm"><Icon name="lucide:flask-conical" class="h-4 w-4" />Demo mode permits one chairperson to perform all evaluation roles.</div>
+        <div v-if="configuration.demo_mode" role="alert" class="alert alert-soft alert-warning py-2 text-sm"><Icon name="lucide:flask-conical" class="h-4 w-4" /><span>Training mode: select one user, assign a voting role and mark that user as chairperson.</span></div>
         <div v-if="tender.status !== 'UNDER_EVALUATION'" class="alert alert-info"><Icon name="lucide:info" class="h-5 w-5" />Committee appointment becomes available at the Evaluation stage.</div>
         <div v-else-if="!eligibleMembers.length" class="alert alert-warning"><Icon name="lucide:user-x" class="h-5 w-5" />No eligible users were found for this tender.</div>
 
-        <div v-if="eligibleMembers.length" class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <label v-for="member in eligibleMembers" :key="member.key" class="rounded-xl border p-3" :class="selectedMembers.includes(member.key) ? 'border-primary bg-primary/5' : 'border-base-200'">
-            <div class="flex items-start gap-3">
-              <input v-model="selectedMembers" type="checkbox" class="checkbox checkbox-primary mt-1" :value="member.key" :disabled="!editable">
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-2"><p class="truncate font-medium">{{ member.name }}</p><span class="badge badge-ghost badge-xs">{{ member.source === 'plan' ? 'Plan roster' : 'Entity user' }}</span></div>
-                <p class="truncate text-xs text-base-content/50">{{ member.email }}</p>
-                <template v-if="selectedMembers.includes(member.key)">
-                  <select v-model="memberRoles[member.user_id]" class="select select-sm mt-3 w-full" :disabled="!editable">
-                    <option value="" disabled>Select statutory role</option>
-                    <option v-for="role in statutoryRoles" :key="role.value" :value="role.value">{{ role.label }}</option>
-                  </select>
-                  <label v-if="memberRoles[member.user_id] !== 'PMU'" class="mt-2 flex items-center gap-2 text-xs"><input v-model.number="chairpersonUserId" type="radio" class="radio radio-primary radio-xs" :value="member.user_id" :disabled="!editable">Chairperson</label>
-                </template>
-              </div>
-            </div>
-          </label>
+        <div v-if="eligibleMembers.length && !configuration.demo_mode" class="grid grid-cols-2 overflow-hidden rounded-lg border border-base-200 lg:grid-cols-4">
+          <div class="border-b border-r border-base-200 p-3 lg:border-b-0"><p class="text-xs text-base-content/50">Voting members</p><p class="mt-1 text-sm font-medium">At least three</p></div>
+          <div class="border-b border-base-200 p-3 lg:border-b-0 lg:border-r"><p class="text-xs text-base-content/50">Required expertise</p><p class="mt-1 text-sm font-medium">Technical and finance</p></div>
+          <div class="border-r border-base-200 p-3"><p class="text-xs text-base-content/50">Adviser</p><p class="mt-1 text-sm font-medium">One non-voting PMU</p></div>
+          <div class="p-3"><p class="text-xs text-base-content/50">Leadership</p><p class="mt-1 text-sm font-medium">One voting chairperson</p></div>
         </div>
 
-        <div role="alert" class="alert alert-info text-sm"><Icon name="lucide:scale" class="h-5 w-5" /><span>Required composition: one non-voting PMU adviser and at least three voting members, including user department or technical expertise, finance, and one additional appropriate expert.</span></div>
+        <div v-if="eligibleMembers.length" class="overflow-x-auto rounded-lg border border-base-200">
+          <table class="table table-sm">
+            <thead><tr><th class="w-14 text-center">Select</th><th>Member</th><th>Source</th><th class="min-w-72">Statutory role</th><th class="w-32 text-center">Chairperson</th></tr></thead>
+            <tbody>
+              <tr v-for="member in eligibleMembers" :key="member.key" :class="selectedMembers.includes(member.key) ? 'bg-primary/5' : ''">
+                <td class="text-center"><input v-model="selectedMembers" type="checkbox" class="checkbox checkbox-primary checkbox-sm" :value="member.key" :disabled="!editable" :aria-label="`Select ${member.name}`"></td>
+                <td><p class="font-medium">{{ member.name }}</p><p class="text-xs text-base-content/50">{{ member.email }}</p></td>
+                <td><span class="badge badge-ghost badge-sm">{{ member.source === 'plan' ? 'Plan roster' : 'Entity user' }}</span></td>
+                <td><select v-model="memberRoles[member.user_id]" class="select select-sm w-full" :disabled="!editable || !selectedMembers.includes(member.key)"><option value="" disabled>Select a role</option><option v-for="role in statutoryRoles" :key="role.value" :value="role.value">{{ role.label }}</option></select></td>
+                <td class="text-center"><input v-model.number="chairpersonUserId" type="radio" class="radio radio-primary radio-sm" :value="member.user_id" :disabled="!editable || !selectedMembers.includes(member.key) || memberRoles[member.user_id] === 'PMU'" :aria-label="`Make ${member.name} chairperson`"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         <div v-if="evaluation && evaluation.status !== 'COMMITTEE_SETUP'" role="alert" class="alert alert-success"><Icon name="lucide:circle-check" class="h-5 w-5" /><div><p class="font-semibold">Committee appointed</p><p class="text-sm">Members were notified and this tender is now available on each member’s My Evaluations page.</p></div></div>
 
-        <div v-if="editable && eligibleMembers.length" class="flex justify-end"><button class="btn btn-primary" :disabled="saving || !committeeReady" @click="appoint"><span v-if="saving" class="loading loading-spinner loading-sm" /><Icon v-else name="lucide:user-check" class="h-4 w-4" />Appoint committee</button></div>
+        <footer v-if="editable && eligibleMembers.length" class="flex flex-col gap-3 border-t border-base-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div><p class="text-sm font-medium">{{ selectedMembers.length }} member{{ selectedMembers.length === 1 ? '' : 's' }} selected</p><p class="text-xs" :class="committeeReady ? 'text-success' : 'text-base-content/50'">{{ committeeReadinessMessage }}</p></div>
+          <button class="btn btn-primary sm:min-w-44" :disabled="saving || !committeeReady" @click="appoint"><span v-if="saving" class="loading loading-spinner loading-sm" /><Icon v-else name="lucide:user-check" class="h-4 w-4" />Appoint committee</button>
+        </footer>
       </template>
     </div>
   </section>
@@ -73,16 +81,31 @@ const statutoryRoles = [
   { value: 'PMU', label: 'PMU adviser (non-voting)' },
 ]
 const committeeReady = computed(() => {
-  if (selectedMembers.value.length < minimumMembers.value || !chairpersonUserId.value) return false
+  if (!chairpersonUserId.value) return false
   const selected = eligibleMembers.value.filter(member => selectedMembers.value.includes(member.key))
+  if (!selected.some(member => Number(member.user_id) === Number(chairpersonUserId.value))) return false
   const roles = selected.map(member => memberRoles[member.user_id])
   if (roles.some(role => !role)) return false
-  if (configuration.value.demo_mode) return true
+  if (configuration.value.demo_mode) return selected.length >= 1 && memberRoles[chairpersonUserId.value] !== 'PMU'
+  if (selectedMembers.value.length < minimumMembers.value) return false
   return roles.filter(role => role === 'PMU').length === 1
     && roles.filter(role => role !== 'PMU').length >= 3
     && roles.includes('FINANCE')
     && roles.some(role => ['USER_DEPARTMENT', 'TECHNICAL'].includes(role))
     && memberRoles[chairpersonUserId.value] !== 'PMU'
+})
+const committeeReadinessMessage = computed(() => {
+  if (committeeReady.value) return 'Composition is complete and ready to appoint.'
+  if (!selectedMembers.value.length) return 'Select the users who will evaluate this tender.'
+  if (selectedMembers.value.some(key => {
+    const member = eligibleMembers.value.find(item => item.key === key)
+    return member && !memberRoles[member.user_id]
+  })) return 'Assign a statutory role to every selected user.'
+  const chairpersonSelected = eligibleMembers.value.some(member => selectedMembers.value.includes(member.key) && Number(member.user_id) === Number(chairpersonUserId.value))
+  if (!chairpersonUserId.value || !chairpersonSelected) return 'Choose one voting member as chairperson.'
+  return configuration.value.demo_mode
+    ? 'Select a voting chairperson to continue.'
+    : 'Add the required voting members, expertise and PMU adviser.'
 })
 const editable = computed(() => can('can.assign.evaluationcommittees') && props.tender.status === 'UNDER_EVALUATION' && (!evaluation.value || ['COMMITTEE_SETUP', 'COMMITTEE_APPOINTED'].includes(evaluation.value.status)))
 const committeeSource = ref('ENTITY')
