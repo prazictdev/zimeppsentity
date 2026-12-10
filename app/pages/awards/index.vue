@@ -30,11 +30,13 @@
         </div>
         <div class="overflow-x-auto">
           <table class="table">
-            <thead><tr><th>Tender number</th><th>Title</th><th>Status</th><th class="text-right">Action</th></tr></thead>
+            <thead><tr><th>Tender number</th><th>Title</th><th>Recommended on</th><th>Waiting time</th><th>Status</th><th class="text-right">Action</th></tr></thead>
             <tbody>
               <tr v-for="tender in tenders" :key="tender.uuid" class="hover:bg-base-200/40">
                 <td class="font-mono text-sm">{{ tender.tendernumber || '—' }}</td>
                 <td class="min-w-72 font-medium">{{ tender.title }}</td>
+                <td class="whitespace-nowrap text-sm">{{ formatRecommendedAt(tender.award?.recommended_at) }}</td>
+                <td class="whitespace-nowrap text-sm font-medium" :class="waitingTimeClass(tender.award?.recommended_at)">{{ waitingTime(tender.award?.recommended_at) }}</td>
                 <td><span class="badge badge-sm whitespace-nowrap" :class="queueStatusClass(tender.award_queue_status)">{{ label(tender.award_queue_status) }}</span></td>
                 <td class="text-right"><NuxtLink :to="`/awards/${tender.uuid}`" class="btn btn-primary btn-sm"><Icon name="lucide:eye" class="h-4 w-4" />View</NuxtLink></td>
               </tr>
@@ -63,13 +65,31 @@ const loading = ref(false)
 const errorMessage = ref('')
 const pagination = reactive({ data: [], current_page: 1, last_page: 1, total: 0 })
 const tenders = computed(() => pagination.data ?? [])
+const now = ref(Date.now())
 let searchTimer
+let clockTimer
 const label = value => String(value || '').replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase())
 const queueStatusClass = status => ({ AWAITING_AWARD_RECOMMENDATION: 'badge-ghost', AWAITING_AWARD_GENERATION: 'badge-warning', AWAITING_FINAL_AWARD: 'badge-info', AWARD_GENERATED: 'badge-success' }[status] || 'badge-ghost')
+const formatRecommendedAt = value => value ? new Date(value).toLocaleString('en-ZW', { dateStyle: 'medium', timeStyle: 'short' }) : 'Not recommended'
+function waitingTime(value) {
+  if (!value) return 'Not started'
+  const minutes = Math.max(0, Math.floor((now.value - new Date(value).getTime()) / 60000))
+  if (minutes < 1) return 'Just now'
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'}`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'}`
+  const days = Math.floor(hours / 24)
+  return `${days} day${days === 1 ? '' : 's'}`
+}
+function waitingTimeClass(value) {
+  if (!value) return 'text-base-content/45'
+  const days = (now.value - new Date(value).getTime()) / 86400000
+  return days >= 7 ? 'text-error' : days >= 3 ? 'text-warning' : 'text-base-content/70'
+}
 async function load() { loading.value = true; errorMessage.value = ''; const { data, error } = await getAwardTenders({ page: page.value, perPage: 20, year: year.value, search: search.value }); if (error.value) errorMessage.value = error.value?.data?.message || 'Failed to load awards.'; else Object.assign(pagination, data.value?.data ?? {}); loading.value = false }
 watch(year, () => { page.value = 1; load() })
 watch(page, load)
 watch(search, () => { page.value = 1; clearTimeout(searchTimer); searchTimer = setTimeout(load, 400) })
-onMounted(() => { if (canAccess.value) load() })
-onBeforeUnmount(() => clearTimeout(searchTimer))
+onMounted(() => { if (canAccess.value) load(); clockTimer = setInterval(() => { now.value = Date.now() }, 60000) })
+onBeforeUnmount(() => { clearTimeout(searchTimer); clearInterval(clockTimer) })
 </script>

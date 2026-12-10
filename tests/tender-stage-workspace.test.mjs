@@ -91,7 +91,7 @@ test('implements the evaluated award recommendation on the award page', () => {
   assert.ok(awardPanelSource.includes('canDraftAward && canCreateAward && !isLcs'));
   assert.ok(awardPanelSource.includes('lcsApi.awardReview(props.tender.uuid)'));
   assert.ok(lcsApiSource.includes('/lcs/award-review'));
-  assert.ok(awardPanelSource.includes('<h2 class="text-lg font-semibold">Recommend Award</h2>'));
+  assert.ok(awardPanelSource.includes("hideAwardSummary ? 'Award actions' : 'Recommend Award'"));
   assert.ok(awardPanelSource.includes('Create official award notice'));
   assert.ok(awardPanelSource.includes('publishTenderAward(props.tender.uuid)'));
   assert.equal(awardPanelSource.includes('Issue proposed award'), false);
@@ -106,7 +106,9 @@ test('award queue displays tenders in a compact register', () => {
   assert.ok(awardQueueSource.includes("AWAITING_AWARD_GENERATION: 'badge-warning'"));
   assert.ok(awardQueueSource.includes('`/awards/${tender.uuid}`'));
   assert.ok(awardQueueSource.includes('<table class="table">'));
-  assert.ok(awardQueueSource.includes('<th>Tender number</th><th>Title</th><th>Status</th>'));
+  assert.ok(awardQueueSource.includes('<th>Tender number</th><th>Title</th><th>Recommended on</th><th>Waiting time</th><th>Status</th>'));
+  assert.ok(awardQueueSource.includes('tender.award?.recommended_at'));
+  assert.ok(awardQueueSource.includes('waitingTime(tender.award?.recommended_at)'));
   assert.ok(awardQueueSource.includes('>View</NuxtLink>'));
   assert.equal(awardQueueSource.includes('Manage award'), false);
   assert.equal(awardQueueSource.includes('tender.scoped_awards'), false);
@@ -118,6 +120,7 @@ test('award management is a standalone workspace', () => {
 
   assert.deepEqual(result.errors, []);
   assert.ok(awardWorkspaceSource.includes('<TendersAwardChallengePanel'));
+  assert.ok(awardWorkspaceSource.includes('hide-award-summary'));
   assert.ok(awardWorkspaceSource.includes('Award details'));
   assert.ok(awardWorkspaceSource.includes('Award details'));
   assert.ok(awardWorkspaceSource.includes('tender.value?.scoped_awards'));

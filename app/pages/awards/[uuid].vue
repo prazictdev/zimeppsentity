@@ -41,7 +41,7 @@
         <div v-else class="p-5"><div role="status" class="alert"><Icon name="lucide:info" class="h-5 w-5" /><span>No award recommendation has been recorded yet.</span></div></div>
       </section>
 
-      <TendersAwardChallengePanel :tender="tender" @updated="loadTender" />
+      <TendersAwardChallengePanel :tender="tender" hide-award-summary @updated="loadTender" />
     </template>
 
     <dialog ref="productsDialog" class="modal">

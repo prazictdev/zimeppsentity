@@ -6,7 +6,7 @@
           <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning">
             <Icon name="lucide:award" class="h-5 w-5" />
           </div>
-          <h2 class="text-lg font-semibold">Recommend Award</h2>
+          <h2 class="text-lg font-semibold">{{ hideAwardSummary ? 'Award actions' : 'Recommend Award' }}</h2>
         </div>
         <span v-if="isLcs" class="badge badge-success badge-soft shrink-0"><Icon name="lucide:calculator" class="h-3.5 w-3.5" />System evaluated</span>
       </header>
@@ -18,7 +18,7 @@
 
       <div v-if="loading" class="flex items-center gap-2 text-sm text-base-content/50"><span class="loading loading-spinner loading-sm" /> Loading award record…</div>
       <template v-else>
-        <section v-if="isLcs" class="space-y-4">
+        <section v-if="isLcs && !hideAwardSummary" class="space-y-4">
           <div v-if="lcsReviewError" role="alert" class="alert alert-error alert-soft">
             <Icon name="lucide:triangle-alert" class="h-5 w-5" />
             <span>{{ lcsReviewError }}</span>
@@ -51,7 +51,7 @@
           <div class="flex justify-end sm:col-span-2"><button class="btn btn-primary" type="submit" :disabled="saving"><span v-if="saving" class="loading loading-spinner loading-sm" /><Icon v-else name="lucide:save" class="h-4 w-4" /> Save Award Recommendation</button></div>
         </form>
 
-        <div v-if="award" class="rounded-lg border border-base-200 bg-base-200/20 p-4">
+        <div v-if="award && !hideAwardSummary" class="rounded-lg border border-base-200 bg-base-200/20 p-4">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div><p class="text-sm font-semibold">Recommend Award</p><p class="mt-1 text-lg font-semibold">{{ award.supplier_name }}</p><p class="font-mono text-sm">{{ formatMoney(award.amount, award.currency_code) }}</p></div>
             <span class="badge badge-lg" :class="awardStatusClass">{{ pretty(award.status) }}</span>
@@ -62,6 +62,11 @@
             <button v-if="award.status === 'DRAFT' && canApproveAward" type="button" class="btn btn-warning" :disabled="saving" @click="publishAward"><Icon name="lucide:file-badge" class="h-4 w-4" /> Create official award notice</button>
             <button v-if="['PUBLISHED', 'STANDSTILL'].includes(award.status) && canFinalizeAward" type="button" class="btn btn-success" :disabled="saving || hasOpenChallenge" @click="finalizeAward"><Icon name="lucide:badge-check" class="h-4 w-4" /> Confirm final award</button>
           </div>
+        </div>
+
+        <div v-if="hideAwardSummary && award && (canPublishAward || canConfirmFinalAward)" class="flex flex-wrap justify-end gap-2">
+          <button v-if="canPublishAward" type="button" class="btn btn-warning btn-sm" :disabled="saving" @click="publishAward"><Icon name="lucide:file-badge" class="h-4 w-4" />Create official award notice</button>
+          <button v-if="canConfirmFinalAward" type="button" class="btn btn-success btn-sm" :disabled="saving || hasOpenChallenge" @click="finalizeAward"><Icon name="lucide:badge-check" class="h-4 w-4" />Confirm final award</button>
         </div>
 
         <div>
@@ -90,7 +95,10 @@
 import LcsFinancialReview from '~/components/LcsFinancialReview.vue'
 import { useLeastCostSelectionApi } from '~/features/least-cost-selection/api'
 
-const props = defineProps({ tender: { type: Object, required: true } })
+const props = defineProps({
+  tender: { type: Object, required: true },
+  hideAwardSummary: { type: Boolean, default: false },
+})
 const emit = defineEmits(['updated'])
 const { can, guardAction } = useCheckPermission()
 const { getTenderAward, saveTenderAward, publishTenderAward, finalizeTenderAward, getTenderChallenges, decideTenderChallenge, getTenderEvaluationResults } = useTenderHelper()
@@ -112,6 +120,8 @@ const canFinalizeAward = computed(() => can('can.finalize.award'))
 const canDecideAwardChallenges = computed(() => can('can.decide.awardchallenges'))
 const canDraftAward = computed(() => ['EVALUATED', 'INTENTION_TO_AWARD'].includes(props.tender.status) && !award.value)
 const hasOpenChallenge = computed(() => challenges.value.some(challenge => ['LODGED', 'UNDER_REVIEW', 'REFERRED'].includes(challenge.status)))
+const canPublishAward = computed(() => award.value?.status === 'DRAFT' && canApproveAward.value)
+const canConfirmFinalAward = computed(() => ['PUBLISHED', 'STANDSTILL'].includes(award.value?.status) && canFinalizeAward.value)
 const awardStatusClass = computed(() => award.value?.status === 'FINALIZED' ? 'badge-success' : award.value?.status === 'DRAFT' ? 'badge-warning' : 'badge-info')
 const passedResults = computed(() => evaluationResults.value.filter(result => result.passed))
 const recommendedResult = computed(() => passedResults.value.find(result => result.recommended) ?? null)
@@ -153,7 +163,7 @@ async function load() {
       getTenderAward(props.tender.uuid),
       getTenderChallenges(props.tender.uuid),
       getTenderEvaluationResults(props.tender.uuid),
-      isLcs.value ? lcsApi.awardReview(props.tender.uuid) : Promise.resolve(null),
+      isLcs.value && !props.hideAwardSummary ? lcsApi.awardReview(props.tender.uuid) : Promise.resolve(null),
     ])
     hydrateAward(awardResult.data.value?.data ?? null)
     challenges.value = (challengeResult.data.value?.data ?? []).map(challenge => ({ ...challenge, decision_status: 'CONCEDED', decision_text: '', remedy_text: '' }))
