@@ -92,6 +92,7 @@
                 <p class="mt-1 max-w-2xl text-sm text-base-content/70">{{ currentStage.summary }}</p>
               </div>
             </div>
+            <span class="badge badge-outline self-start sm:self-auto">{{ lifecycleProfile.name }}</span>
           </div>
 
           <!-- Stage tracker -->
@@ -743,6 +744,12 @@ const evaluationStructureReason = computed(() => evaluationStructure.value.reaso
 const isLcs = computed(() => !usesRfqOfficerWorkflow.value && ['LCS', 'LEAST_COST_SELECTION'].includes(String(tender.value?.bidevaluationmethod?.code || tender.value?.evaluationcriterion?.code || '').toUpperCase()))
 const evaluationMethodName = computed(() => tender.value?.bidevaluationmethod?.name || tender.value?.evaluationcriterion?.name || 'Not specified')
 const evaluationMethodCode = computed(() => tender.value?.bidevaluationmethod?.code || tender.value?.evaluationcriterion?.code || '')
+const lifecycleProfile = computed(() => resolveTenderLifecycle({
+  procurementMethodCode: tender.value?.procurementmethod?.code,
+  procurementMethodName: tender.value?.procurementmethod?.name,
+  evaluationMethodCode: evaluationMethodCode.value,
+}))
+const stageDefinitions = computed(() => lifecycleProfile.value.stages)
 const openingRecord = computed(() => tender.value?.bid_opening_record ?? null)
 const openerName = computed(() => userName(openingRecord.value?.opener))
 const canEvaluate = computed(() => can('can.evaluate.petenders'))
@@ -1007,25 +1014,16 @@ const STATUS_ORDER = [
   'CONTRACTED',
 ]
 
-const STAGE_DEFINITIONS = [
-  { key: 'PREPARATION', label: 'Preparation', icon: 'lucide:file-pen-line', statuses: ['DRAFT', 'METHOD_DETERMINED'], summary: 'Define the procurement method, requirements, bidding document, participation route and evaluation approach.' },
-  { key: 'GOVERNANCE', label: 'Review & approval', icon: 'lucide:badge-check', statuses: ['PENDING_REVIEW', 'PENDING_APPROVAL', 'APPROVED'], summary: 'Reviewers and approvers validate the tender before it is released to the market.' },
-  { key: 'MARKET', label: 'Published tender', icon: 'lucide:megaphone', statuses: ['PUBLISHED'], summary: 'Manage bidder clarifications and addenda while submissions are open.' },
-  { key: 'OPENING', label: 'Bid opening', icon: 'lucide:folder-open', statuses: ['SUBMISSIONS_CLOSED', 'OPENED'], summary: 'Use the controlled opening workflow to open responses before evaluation.' },
-  { key: 'EVALUATION', label: 'Evaluation', icon: 'lucide:list-checks', statuses: ['UNDER_EVALUATION'], summary: 'Evaluators assess bids, the chairperson confirms the technical shortlist, and qualified financial envelopes are opened.' },
-  { key: 'AWARD', label: 'Award process', icon: 'lucide:trophy', statuses: ['EVALUATED', 'INTENTION_TO_AWARD', 'STANDSTILL', 'AWARDED'], summary: 'Complete the award recommendation, standstill period, challenges and final award decision.' },
-  { key: 'CONTRACT', label: 'Contract', icon: 'lucide:file-signature', statuses: ['CONTRACTED', 'COMPLETED'], summary: 'Record the resulting contract and follow the procurement through completion.' },
-]
-const currentStage = computed(() => STAGE_DEFINITIONS.find(stage => stage.statuses.includes(
+const currentStage = computed(() => stageDefinitions.value.find(stage => stage.statuses.includes(
   tender.value?.status === 'PUBLISHED' && publicationMonitor.value?.is_open === false ? 'SUBMISSIONS_CLOSED' : tender.value?.status,
 )) || {
   key: 'EXCEPTION', label: prettyStatus(tender.value?.status || 'Tender'), icon: 'lucide:triangle-alert', statuses: [], summary: 'Review the current tender status and available recovery or control actions.',
 })
-const currentStageNumber = computed(() => Math.max(1, STAGE_DEFINITIONS.findIndex(stage => stage.key === currentStage.value.key) + 1))
+const currentStageNumber = computed(() => Math.max(1, stageDefinitions.value.findIndex(stage => stage.key === currentStage.value.key) + 1))
 const stageTrack = computed(() => {
   const currentIndex = STATUS_ORDER.indexOf(tender.value?.status)
-  const activeStageIndex = STAGE_DEFINITIONS.findIndex(stage => stage.key === currentStage.value.key)
-  return STAGE_DEFINITIONS.map((stage, index) => ({
+  const activeStageIndex = stageDefinitions.value.findIndex(stage => stage.key === currentStage.value.key)
+  return stageDefinitions.value.map((stage, index) => ({
     ...stage,
     current: index === activeStageIndex,
     completed: currentIndex >= 0 && index < activeStageIndex,

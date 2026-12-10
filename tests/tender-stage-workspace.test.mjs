@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { compileTemplate, parse } from '@vue/compiler-sfc';
+import { resolveTenderLifecycle } from '../app/utils/tenderLifecycle.js';
 
 const pageUrl = new URL('../app/pages/tenders/[uuid]/index.vue', import.meta.url);
 const pageSource = fs.readFileSync(pageUrl, 'utf8');
@@ -13,20 +14,43 @@ test('tender detail template compiles', () => {
 });
 
 test('organizes tender detail into stage-specific workspaces', () => {
-  for (const stage of ['PREPARATION', 'GOVERNANCE', 'MARKET', 'OPENING', 'EVALUATION', 'AWARD', 'CONTRACT']) {
-    assert.ok(pageSource.includes(`key: '${stage}'`));
-  }
+  const stages = resolveTenderLifecycle().stages;
+  assert.deepEqual(stages.map(stage => stage.key), ['PREPARATION', 'GOVERNANCE', 'MARKET', 'OPENING', 'EVALUATION', 'AWARD', 'CONTRACT']);
   assert.ok(pageSource.includes('Current stage'));
   assert.ok(pageSource.includes('Actions for this stage'));
   assert.ok(pageSource.includes('defaultStageTab'));
   assert.ok(pageSource.includes("currentStage.value.key === 'EVALUATION'"));
-  assert.ok(pageSource.includes("statuses: ['UNDER_EVALUATION']"));
-  assert.ok(pageSource.includes("statuses: ['EVALUATED', 'INTENTION_TO_AWARD', 'STANDSTILL', 'AWARDED']"));
+  assert.deepEqual(stages.find(stage => stage.key === 'EVALUATION').statuses, ['UNDER_EVALUATION']);
+  assert.deepEqual(stages.find(stage => stage.key === 'AWARD').statuses, ['EVALUATED', 'INTENTION_TO_AWARD', 'STANDSTILL', 'AWARDED']);
   assert.ok(pageSource.includes("const awardTab = { key: 'award', label: 'Award and standstill'"));
   assert.ok(pageSource.includes("activeTab === 'award' && currentStage.key === 'AWARD'"));
   assert.ok(pageSource.includes("const controlsTab = { key: 'controls', label: 'Procurement controls'"));
   assert.ok(pageSource.includes('historyTab, controlsTab'));
   assert.ok(pageSource.includes("activeTab === 'controls'"));
+});
+
+test('derives lifecycle labels from procurement and evaluation methods', () => {
+  const rfq = resolveTenderLifecycle({ procurementMethodCode: 'RFQ', evaluationMethodCode: 'RFQ-COMPLIANCE' });
+  assert.equal(rfq.stages.find(stage => stage.key === 'MARKET').label, 'Request quotations');
+  assert.equal(rfq.stages.find(stage => stage.key === 'EVALUATION').label, 'Quotation evaluation');
+
+  const qcbs = resolveTenderLifecycle({ procurementMethodCode: 'RFP', evaluationMethodCode: 'QCBS' });
+  assert.equal(qcbs.stages.find(stage => stage.key === 'OPENING').label, 'Proposal opening');
+  assert.equal(qcbs.stages.find(stage => stage.key === 'EVALUATION').label, 'QCBS evaluation');
+  assert.match(qcbs.stages.find(stage => stage.key === 'EVALUATION').summary, /quality and cost scores/i);
+
+  const qbs = resolveTenderLifecycle({ procurementMethodCode: 'RFP', evaluationMethodCode: 'QBS' });
+  assert.equal(qbs.stages.find(stage => stage.key === 'OPENING').label, 'Technical proposal opening');
+  assert.equal(qbs.stages.find(stage => stage.key === 'AWARD').label, 'Negotiation & award');
+
+  const competitive = resolveTenderLifecycle({ procurementMethodName: 'Competitive Bidding', evaluationMethodCode: 'LCS' });
+  assert.equal(competitive.stages.find(stage => stage.key === 'EVALUATION').label, 'Least-cost evaluation');
+
+  for (const [code, expectedAward] of [['FBS', 'Recommendation & award'], ['CQS', 'Negotiation & award'], ['SSS', 'Negotiation & award']]) {
+    const profile = resolveTenderLifecycle({ procurementMethodCode: 'RFP', evaluationMethodCode: code });
+    assert.equal(profile.stages.find(stage => stage.key === 'EVALUATION').label, `${code} evaluation`);
+    assert.equal(profile.stages.find(stage => stage.key === 'AWARD').label, expectedAward);
+  }
 });
 
 test('loads the large tender specification only when its information tab is opened', () => {
