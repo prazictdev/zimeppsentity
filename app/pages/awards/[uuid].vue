@@ -27,19 +27,22 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="badge badge-sm" :class="queueStatusClass(tender.award_queue_status)">{{ label(tender.award_queue_status) }}</span>
-            <button v-if="canSubmitAward" type="button" class="btn btn-primary btn-sm" :disabled="awardActionSaving" @click="awardDialog?.showModal()"><Icon name="lucide:files" class="h-4 w-4" />Create award</button>
+            <button v-if="canSubmitAward && !isProductBasedAward" type="button" class="btn btn-primary btn-sm" :disabled="awardActionSaving" @click="awardDialog?.showModal()"><Icon name="lucide:files" class="h-4 w-4" />Create award</button>
             <button v-if="canReviewCurrentAward" type="button" class="btn btn-info btn-sm" :disabled="awardActionSaving" @click="reviewCurrentAward"><span v-if="awardActionSaving" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:scan-search" class="h-4 w-4" />Review award</button>
             <button v-if="canApproveCurrentAward" type="button" class="btn btn-warning btn-sm" :disabled="awardActionSaving" @click="approveCurrentAward"><span v-if="awardActionSaving" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:badge-check" class="h-4 w-4" />Approve award</button>
             <button v-if="canReverseCurrentAward" type="button" class="btn btn-error btn-outline btn-sm" @click="reverseDialog?.showModal()"><Icon name="lucide:undo-2" class="h-4 w-4" />Reverse award</button>
           </div>
         </div>
 
-        <div v-if="isProductBasedAward && bidderAwardPackages.length" class="grid gap-4 border-b border-base-200 p-5 lg:grid-cols-2">
+        <div v-if="isProductBasedAward && bidderAwardPackages.length" class="grid grid-cols-1 gap-4 border-b border-base-200 p-5">
           <article v-for="awardPackage in bidderAwardPackages" :key="awardPackage.supplier.id" class="card card-border bg-base-100">
             <div class="card-body gap-4 p-4">
               <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div><p class="text-xs font-medium uppercase tracking-wide text-base-content/45">Recommended bidder</p><h3 class="card-title mt-1 text-base">{{ awardPackage.supplier.name }}</h3><p class="mt-1 text-sm text-base-content/55">One award letter · {{ awardPackage.product_count }} {{ awardPackage.product_count === 1 ? 'product' : 'products' }}<span v-if="awardPackage.lot_count"> across {{ awardPackage.lot_count }} {{ awardPackage.lot_count === 1 ? 'lot' : 'lots' }}</span></p></div>
-                <div class="text-left sm:text-right"><p class="text-xs text-base-content/45">Award value</p><p class="mt-1 font-semibold tabular-nums">{{ money(awardPackage.amount, awardPackage.currency_code) }}</p></div>
+                <div class="flex items-end gap-3 sm:flex-col sm:items-end">
+                  <div class="text-left sm:text-right"><p class="text-xs text-base-content/45">Award value</p><p class="mt-1 font-semibold tabular-nums">{{ money(awardPackage.amount, awardPackage.currency_code) }}</p></div>
+                  <button v-if="canSubmitAward" type="button" class="btn btn-primary btn-sm" :disabled="awardActionSaving" @click="awardDialog?.showModal()"><Icon name="lucide:files" class="h-4 w-4" />Create award</button>
+                </div>
               </div>
               <div class="overflow-x-auto rounded-box border border-base-200">
                 <table class="table table-sm">
