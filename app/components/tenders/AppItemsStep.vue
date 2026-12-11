@@ -476,7 +476,7 @@ function onManualAdd() {
 function openEdit(row) {
   editingItem.value = row
   formMode.value = 'edit'
-  formModalTitle.value = 'Edit lot'
+  formModalTitle.value = isConsultancy.value ? 'Edit consultancy budget' : 'Edit lot'
   formModalSubmitLabel.value = 'Save changes'
   pendingAppItem.value = row.annualprocurementplanitem ?? row.annualprocurementplanconsolidation ?? null
   const initial = configureFormForEdit(row)
@@ -487,8 +487,8 @@ function configureFormForEdit(row) {
   const planItem = row.annualprocurementplanitem
   if (row.annualprocurementplanitem_id && planItem) {
     configureFormForApp(planItem)
-    formTitleOnly.value = true
-    formDescriptionReadonly.value = false
+    formTitleOnly.value = !isConsultancy.value
+    formDescriptionReadonly.value = isConsultancy.value
     formInitial.value = {
       description: row.description,
       quantity: Number(row.quantity),
@@ -500,8 +500,8 @@ function configureFormForEdit(row) {
   if (row.annualprocurementplan_consolidation_id && row.annualprocurementplanconsolidation) {
     formAppRef.value = row.annualprocurementplanconsolidation.reference_no ?? ''
     formBudgetOnly.value = true
-    formTitleOnly.value = true
-    formDescriptionReadonly.value = false
+    formTitleOnly.value = !isConsultancy.value
+    formDescriptionReadonly.value = isConsultancy.value
     formQuantityReadonly.value = true
     formMaxQuantity.value = null
     formMaxBudget.value = Number(row.annualprocurementplanconsolidation.remaining_balance ?? row.total)
