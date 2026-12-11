@@ -29,7 +29,6 @@
             <span class="badge badge-sm" :class="queueStatusClass(tender.award_queue_status)">{{ label(tender.award_queue_status) }}</span>
             <button v-if="canReviewCurrentAward" type="button" class="btn btn-info btn-sm" :disabled="awardActionSaving" @click="reviewCurrentAward"><span v-if="awardActionSaving" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:scan-search" class="h-4 w-4" />Review award</button>
             <button v-if="canApproveCurrentAward" type="button" class="btn btn-warning btn-sm" :disabled="awardActionSaving" @click="approveCurrentAward"><span v-if="awardActionSaving" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:badge-check" class="h-4 w-4" />Approve award</button>
-            <button v-if="canConfirmFinalAward" type="button" class="btn btn-success btn-sm" :disabled="awardActionSaving || !challengeState.loaded || challengeState.hasOpenChallenge" @click="confirmFinalAward"><span v-if="awardActionSaving" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:badge-check" class="h-4 w-4" />Confirm final award</button>
             <button v-if="canReverseCurrentAward" type="button" class="btn btn-error btn-outline btn-sm" @click="reverseDialog?.showModal()"><Icon name="lucide:undo-2" class="h-4 w-4" />Reverse award</button>
           </div>
         </div>
@@ -92,10 +91,35 @@
             <li class="step" :class="awardWorkflow.standstill_ends_at ? 'step-primary' : ''">Standstill</li>
             <li class="step" :class="tender.award?.status === 'FINALIZED' ? 'step-primary' : ''">Accepted & finalized</li>
           </ul>
+          <div v-if="awardWorkflow.standstill_ends_at" class="rounded-box border border-base-200 bg-base-200/35 p-4">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div><h3 class="font-semibold">Standstill period</h3><p class="mt-1 text-sm text-base-content/55">Ends {{ formatDate(standstillDeadline) }}. Final confirmation remains locked until the period ends and every winning bidder returns a signed award letter.</p></div>
+              <div v-if="!standstillComplete" class="grid grid-flow-col gap-3 text-center" aria-live="polite">
+                <div><span class="font-mono text-2xl tabular-nums" :aria-label="`${standstillDays} days`">{{ standstillDays }}</span><span class="block text-xs text-base-content/50">days</span></div>
+                <div><span class="font-mono text-2xl tabular-nums" :aria-label="`${standstillHours} hours`">{{ String(standstillHours).padStart(2, '0') }}</span><span class="block text-xs text-base-content/50">hours</span></div>
+                <div><span class="font-mono text-2xl tabular-nums" :aria-label="`${standstillMinutes} minutes`">{{ String(standstillMinutes).padStart(2, '0') }}</span><span class="block text-xs text-base-content/50">minutes</span></div>
+                <div><span class="font-mono text-2xl tabular-nums" :aria-label="`${standstillSeconds} seconds`">{{ String(standstillSeconds).padStart(2, '0') }}</span><span class="block text-xs text-base-content/50">seconds</span></div>
+              </div>
+              <span v-else class="badge badge-success badge-lg"><Icon name="lucide:check-circle-2" class="h-4 w-4" />Standstill complete</span>
+            </div>
+          </div>
           <div class="grid gap-4 lg:grid-cols-2">
             <div class="overflow-x-auto rounded-box border border-base-200"><table class="table table-sm"><thead><tr><th>Letter</th><th>Bidder</th><th>File</th></tr></thead><tbody><tr v-for="document in awardWorkflow.documents" :key="document.uuid"><td><span class="badge badge-outline badge-sm">{{ document.type === 'AWARD_LETTER' ? 'Award' : 'Rejection' }}</span></td><td>{{ document.supplier?.name }}</td><td><a v-if="document.url" :href="document.url" target="_blank" rel="noopener" class="link link-primary">{{ document.filename }}</a><span v-else>{{ document.filename }}</span></td></tr></tbody></table></div>
             <dl class="grid grid-cols-2 gap-3 rounded-box border border-base-200 p-4 text-sm"><div><dt class="text-base-content/50">Contract fee total</dt><dd class="mt-1 font-semibold">{{ money(awardWorkflow.contract_fee_amount, tender.award?.currency_code || 'USD') }}</dd></div><div><dt class="text-base-content/50">Legal source</dt><dd class="mt-1">SI 9 of 2026</dd></div><div><dt class="text-base-content/50">Reviewed</dt><dd class="mt-1">{{ formatDate(awardWorkflow.reviewed_at) }}</dd></div><div><dt class="text-base-content/50">Approved</dt><dd class="mt-1">{{ formatDate(awardWorkflow.approved_at) }}</dd></div></dl>
           </div>
+          <section v-if="awardWorkflow.acceptances?.length" class="card card-border bg-base-100" aria-labelledby="signed-acceptances-heading">
+            <div class="card-body gap-4 p-4">
+              <div><h3 id="signed-acceptances-heading" class="card-title text-base">Signed award acceptance</h3><p class="text-sm text-base-content/55">Signed award letters returned by winning bidders.</p></div>
+              <div class="overflow-x-auto rounded-box border border-base-200">
+                <table class="table table-sm"><thead><tr><th>Bidder</th><th>Signed letter</th><th>Accepted</th></tr></thead><tbody><tr v-for="acceptance in awardWorkflow.acceptances" :key="acceptance.uuid"><td class="font-medium">{{ acceptance.supplier?.name || 'Winning bidder' }}</td><td><a v-if="acceptance.url" :href="acceptance.url" target="_blank" rel="noopener" class="link link-primary"><Icon name="lucide:download" class="mr-1 inline h-4 w-4" />{{ acceptance.filename }}</a><span v-else>{{ acceptance.filename }}</span></td><td>{{ formatDate(acceptance.accepted_at) }}</td></tr></tbody></table>
+              </div>
+              <div class="card-actions items-center justify-between border-t border-base-200 pt-4">
+                <p v-if="!canConfirmFinalAward" class="text-sm text-base-content/55">{{ finalAwardBlockMessage }}</p>
+                <button v-if="canConfirmFinalAward" type="button" class="btn btn-success btn-sm" :disabled="awardActionSaving || !challengeState.loaded || challengeState.hasOpenChallenge" @click="confirmFinalAward"><span v-if="awardActionSaving" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:badge-check" class="h-4 w-4" />Confirm final award</button>
+              </div>
+            </div>
+          </section>
+          <div v-else-if="awardWorkflow.standstill_ends_at" role="status" class="alert"><Icon name="lucide:file-clock" class="h-5 w-5" /><span>Waiting for the winning bidder to upload the signed award acceptance.</span></div>
         </div>
       </section>
 
@@ -158,6 +182,8 @@ const awardFiles = reactive({})
 const awardComments = ref('')
 const documentError = ref('')
 const challengeState = ref({ loaded: false, hasOpenChallenge: false })
+const remainingStandstillSeconds = ref(0)
+let standstillTimer
 const label = value => String(value || '').replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase())
 const queueStatusClass = status => ({ AWAITING_AWARD_RECOMMENDATION: 'badge-ghost', AWAITING_AWARD_GENERATION: 'badge-warning', AWAITING_AWARD_REVIEW: 'badge-info', AWAITING_AWARD_APPROVAL: 'badge-warning', AWAITING_FINAL_AWARD: 'badge-info', AWARD_GENERATED: 'badge-success' }[status] || 'badge-ghost')
 const money = (amount, currency = 'USD') => new Intl.NumberFormat('en-ZW', { style: 'currency', currency: currency || 'USD' }).format(Number(amount || 0))
@@ -165,6 +191,17 @@ const quantity = value => value == null ? '—' : new Intl.NumberFormat('en-ZW',
 const formatDate = value => value ? new Date(value).toLocaleString('en-ZW', { dateStyle: 'medium', timeStyle: 'short' }) : '—'
 const scopedAwards = computed(() => tender.value?.scoped_awards ?? [])
 const awardWorkflow = computed(() => tender.value?.award_workflow ?? {})
+const standstillDeadline = computed(() => {
+  if (!awardWorkflow.value.standstill_ends_at) return null
+  const deadline = new Date(awardWorkflow.value.standstill_ends_at)
+  deadline.setHours(23, 59, 59, 999)
+  return deadline
+})
+const standstillComplete = computed(() => Boolean(standstillDeadline.value) && remainingStandstillSeconds.value === 0)
+const standstillDays = computed(() => Math.floor(remainingStandstillSeconds.value / 86400))
+const standstillHours = computed(() => Math.floor((remainingStandstillSeconds.value % 86400) / 3600))
+const standstillMinutes = computed(() => Math.floor((remainingStandstillSeconds.value % 3600) / 60))
+const standstillSeconds = computed(() => remainingStandstillSeconds.value % 60)
 const isProductBasedAward = computed(() => String(tender.value?.response_rules || '').toUpperCase() === 'SELECTED')
 const canSubmitAward = computed(() => tender.value?.award?.status === 'DRAFT' && canCreateAward.value)
 const awardActionLabel = computed(() => ({
@@ -175,7 +212,15 @@ const awardActionLabel = computed(() => ({
 }[tender.value?.award?.status] || 'Award unavailable'))
 const canReviewCurrentAward = computed(() => tender.value?.award?.status === 'PENDING_REVIEW' && canReviewAward.value)
 const canApproveCurrentAward = computed(() => tender.value?.award?.status === 'PENDING_APPROVAL' && canApproveAward.value)
-const canConfirmFinalAward = computed(() => ['PUBLISHED', 'STANDSTILL'].includes(tender.value?.award?.status) && canFinalizeAward.value)
+const winningBidderCount = computed(() => bidders.value.filter(bidder => bidder.awarded).length)
+const allWinningBiddersAccepted = computed(() => winningBidderCount.value > 0 && (awardWorkflow.value.acceptances?.length || 0) >= winningBidderCount.value)
+const canConfirmFinalAward = computed(() => tender.value?.award?.status === 'PUBLISHED' && canFinalizeAward.value && standstillComplete.value && allWinningBiddersAccepted.value)
+const finalAwardBlockMessage = computed(() => {
+  if (!standstillComplete.value) return 'Final confirmation becomes available when the standstill period ends.'
+  if (!allWinningBiddersAccepted.value) return 'Waiting for every winning bidder to return a signed award letter.'
+  if (challengeState.value.hasOpenChallenge) return 'Resolve all open challenges before confirming the final award.'
+  return 'You do not have permission to confirm the final award.'
+})
 const canReverseCurrentAward = computed(() => canReverseAward.value && tender.value?.award?.status === 'PUBLISHED' && tender.value?.status === 'STANDSTILL')
 const bidders = computed(() => {
   if (tender.value?.award_bidders?.length) return tender.value.award_bidders
@@ -205,8 +250,15 @@ async function loadTender() {
     const { data, error } = await getTenderAwardWorkspace(String(route.params.uuid))
     if (error.value) { loadError.value = error.value?.data?.message || 'The award workspace could not be loaded.'; return }
     tender.value = data.value?.data ?? null
+    updateStandstillCountdown()
     if (!tender.value) loadError.value = 'Tender not found.'
   } finally { loading.value = false }
+}
+
+function updateStandstillCountdown() {
+  remainingStandstillSeconds.value = standstillDeadline.value
+    ? Math.max(0, Math.floor((standstillDeadline.value.getTime() - Date.now()) / 1000))
+    : 0
 }
 
 function setChallengeState(state) {
@@ -287,5 +339,7 @@ async function reverseAward() {
 onMounted(async () => {
   if (!canAccessAwards.value) { await guardPage('can.access.awards', 'You do not have permission to view awards.'); loading.value = false; return }
   await loadTender()
+  standstillTimer = window.setInterval(updateStandstillCountdown, 1000)
 })
+onUnmounted(() => window.clearInterval(standstillTimer))
 </script>
