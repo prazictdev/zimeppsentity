@@ -27,7 +27,6 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="badge badge-sm" :class="queueStatusClass(tender.award_queue_status)">{{ label(tender.award_queue_status) }}</span>
-            <button v-if="canSubmitAward" type="button" class="btn btn-primary btn-sm" :disabled="awardActionSaving" @click="awardDialog?.showModal()"><Icon name="lucide:files" class="h-4 w-4" />Create award</button>
             <button v-if="canReviewCurrentAward" type="button" class="btn btn-info btn-sm" :disabled="awardActionSaving" @click="reviewCurrentAward"><span v-if="awardActionSaving" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:scan-search" class="h-4 w-4" />Review award</button>
             <button v-if="canApproveCurrentAward" type="button" class="btn btn-warning btn-sm" :disabled="awardActionSaving" @click="approveCurrentAward"><span v-if="awardActionSaving" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:badge-check" class="h-4 w-4" />Approve award</button>
             <button v-if="canConfirmFinalAward" type="button" class="btn btn-success btn-sm" :disabled="awardActionSaving || !challengeState.loaded || challengeState.hasOpenChallenge" @click="confirmFinalAward"><span v-if="awardActionSaving" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:badge-check" class="h-4 w-4" />Confirm final award</button>
@@ -43,22 +42,40 @@
             </div>
             <div class="overflow-x-auto">
               <table class="table table-sm">
-                <thead><tr><th>Rank</th><th>Bidder</th><th v-if="scope.type === 'PRODUCT'" class="text-right">Quantity</th><th v-if="scope.type === 'PRODUCT'" class="text-right">Unit price</th><th class="text-right">Quoted amount</th><th>Outcome</th></tr></thead>
-                <tbody>
-                  <tr v-for="offer in scope.offers" :key="`${scope.key}:${offer.bid_uuid}`" :class="offer.recommended ? 'bg-success/10' : ''">
+                <thead><tr><th>Rank</th><th>Bidder</th><th class="text-right">Total quoted</th><th>Recommendation</th><th class="text-right">Action</th></tr></thead>
+                <tbody v-for="offer in scope.offers" :key="`${scope.key}:${offer.bid_uuid}`" class="border-b border-base-200 last:border-b-0">
+                  <tr :class="offer.recommended ? 'bg-success/10' : ''">
                     <td class="tabular-nums">{{ offer.rank }}</td>
-                    <td class="font-medium">{{ offer.bidder?.name || 'Unknown bidder' }}</td>
-                    <td v-if="scope.type === 'PRODUCT'" class="text-right tabular-nums">{{ quantity(offer.quantity) }}</td>
-                    <td v-if="scope.type === 'PRODUCT'" class="text-right tabular-nums">{{ offer.unit_price == null ? '—' : money(offer.unit_price, tender.award?.currency_code || 'USD') }}</td>
+                    <td class="font-semibold">{{ offer.bidder?.name || 'Unknown bidder' }}</td>
                     <td class="text-right font-semibold tabular-nums">{{ money(offer.amount, tender.award?.currency_code || 'USD') }}</td>
-                    <td><span v-if="offer.recommended" class="badge badge-success badge-sm"><Icon name="lucide:award" class="h-3.5 w-3.5" />Awarded</span><span v-else class="text-base-content/45">Not awarded</span></td>
+                    <td>
+                      <span v-if="offer.recommended" class="badge badge-success badge-sm"><Icon name="lucide:award" class="h-3.5 w-3.5" />Recommended bidder</span>
+                      <span v-else class="text-sm text-base-content/45">Not recommended</span>
+                    </td>
+                    <td class="text-right">
+                      <button v-if="offer.recommended && canSubmitAward" type="button" class="btn btn-primary btn-sm" :disabled="awardActionSaving" @click="awardDialog?.showModal()"><Icon name="lucide:files" class="h-4 w-4" />Create award</button>
+                      <span v-else-if="offer.recommended" class="text-sm text-base-content/45">{{ awardActionLabel }}</span>
+                      <span v-else>—</span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td colspan="5" class="bg-base-200/30 p-0">
+                      <div class="px-5 py-3">
+                        <p class="mb-2 text-sm font-medium text-base-content/70">Products and services quoted</p>
+                        <div class="overflow-x-auto rounded-box border border-base-200 bg-base-100">
+                          <table class="table table-xs">
+                            <thead><tr><th>Product / service</th><th class="text-right">Quantity</th><th class="text-right">Unit price</th><th class="text-right">Line value</th></tr></thead>
+                            <tbody>
+                              <tr v-for="item in offerItems(scope, offer)" :key="`${offer.bid_uuid}:${item.key}`"><td>{{ item.name }}</td><td class="text-right tabular-nums">{{ quantity(item.quantity) }}</td><td class="text-right tabular-nums">{{ money(item.unit_price, tender.award?.currency_code || 'USD') }}</td><td class="text-right font-medium tabular-nums">{{ money(item.amount, tender.award?.currency_code || 'USD') }}</td></tr>
+                              <tr v-if="!offerItems(scope, offer).length"><td colspan="4" class="text-center text-base-content/45">No product-level quote details are available.</td></tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </td>
                   </tr>
                 </tbody>
               </table>
-            </div>
-            <div v-if="scope.type !== 'PRODUCT'" class="border-t border-base-200 px-5 py-4">
-              <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/45">Products / services quoted by awarded bidder</p>
-              <div class="overflow-x-auto"><table class="table table-xs"><thead><tr><th>Product / service</th><th class="text-right">Quantity</th><th class="text-right">Unit price</th><th class="text-right">Line value</th></tr></thead><tbody><tr v-for="item in scope.items" :key="item.key"><td>{{ item.name }}</td><td class="text-right">{{ quantity(item.quantity) }}</td><td class="text-right">{{ money(item.unit_price, tender.award?.currency_code || 'USD') }}</td><td class="text-right font-medium">{{ money(item.amount, tender.award?.currency_code || 'USD') }}</td></tr></tbody></table></div>
             </div>
           </section>
         </div>
@@ -150,6 +167,12 @@ const scopedAwards = computed(() => tender.value?.scoped_awards ?? [])
 const awardWorkflow = computed(() => tender.value?.award_workflow ?? {})
 const isProductBasedAward = computed(() => String(tender.value?.response_rules || '').toUpperCase() === 'SELECTED')
 const canSubmitAward = computed(() => tender.value?.award?.status === 'DRAFT' && canCreateAward.value)
+const awardActionLabel = computed(() => ({
+  PENDING_REVIEW: 'Awaiting review',
+  PENDING_APPROVAL: 'Awaiting approval',
+  PUBLISHED: 'Award created',
+  FINALIZED: 'Award finalized',
+}[tender.value?.award?.status] || 'Award unavailable'))
 const canReviewCurrentAward = computed(() => tender.value?.award?.status === 'PENDING_REVIEW' && canReviewAward.value)
 const canApproveCurrentAward = computed(() => tender.value?.award?.status === 'PENDING_APPROVAL' && canApproveAward.value)
 const canConfirmFinalAward = computed(() => ['PUBLISHED', 'STANDSTILL'].includes(tender.value?.award?.status) && canFinalizeAward.value)
@@ -168,36 +191,11 @@ const bidders = computed(() => {
   })
   return [...rows.values()].sort((a, b) => Number(b.awarded) - Number(a.awarded) || a.name.localeCompare(b.name))
 })
-const productAwards = computed(() => scopedAwards.value.filter(award => award.type === 'PRODUCT').map(award => ({
-  key: award.key,
-  name: award.name || 'Unnamed product / service',
-  lotName: award.lot_name || 'Unspecified lot',
-  supplierName: award.supplier?.name || 'Not assigned',
-  quantity: award.quantity,
-  unitPrice: award.unit_price,
-  amount: award.amount,
-  currencyCode: award.currency_code || 'USD',
-})))
-const lotAwards = computed(() => {
-  const lots = scopedAwards.value.filter(award => award.type !== 'PRODUCT').map(award => ({
-    key: award.key,
-    lotName: award.lot_name || award.name || 'Tender award',
-    supplierName: award.supplier?.name || 'Not assigned',
-    amount: award.amount,
-    currencyCode: award.currency_code || 'USD',
-    items: (award.items || []).map(item => ({
-      key: item.key,
-      name: item.name || 'Unnamed product / service',
-      quantity: item.quantity,
-      unitPrice: item.unit_price,
-      amount: item.amount,
-      currencyCode: award.currency_code || 'USD',
-    })),
-  }))
-  if (lots.length) return lots
-  if (tender.value?.award && !isProductBasedAward.value) return [{ key: tender.value.award.uuid || 'tender-award', lotName: 'Tender award', supplierName: tender.value.award.supplier_name || 'Not assigned', amount: tender.value.award.amount, currencyCode: tender.value.award.currency_code || 'USD', items: [] }]
+const offerItems = (scope, offer) => {
+  if (offer.items?.length) return offer.items
+  if (scope.type === 'PRODUCT') return [{ key: scope.key, name: scope.name, quantity: offer.quantity, unit_price: offer.unit_price, amount: offer.amount }]
   return []
-})
+}
 
 async function loadTender() {
   loading.value = true
@@ -225,10 +223,6 @@ async function performAwardAction(permission, operation, successMessage) {
     actionMessage.value = status.value ? data.value?.message || successMessage : error.value?.data?.message || 'The award action failed.'
     if (status.value) await loadTender()
   } finally { awardActionSaving.value = false }
-}
-
-async function createOfficialNotice() {
-  await performAwardAction('can.approve.award', () => publishTenderAward(tender.value.uuid), 'Award approved and standstill started.')
 }
 
 function setAwardFile(companyId, event) {
