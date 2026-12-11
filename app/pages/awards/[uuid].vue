@@ -27,55 +27,77 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="badge badge-sm" :class="queueStatusClass(tender.award_queue_status)">{{ label(tender.award_queue_status) }}</span>
-            <button v-if="canPublishAward" type="button" class="btn btn-warning btn-sm" :disabled="awardActionSaving" @click="createOfficialNotice"><span v-if="awardActionSaving" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:file-badge" class="h-4 w-4" />Create official award notice</button>
+            <button v-if="canSubmitAward" type="button" class="btn btn-primary btn-sm" :disabled="awardActionSaving" @click="awardDialog?.showModal()"><Icon name="lucide:files" class="h-4 w-4" />Create award</button>
+            <button v-if="canReviewCurrentAward" type="button" class="btn btn-info btn-sm" :disabled="awardActionSaving" @click="reviewCurrentAward"><span v-if="awardActionSaving" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:scan-search" class="h-4 w-4" />Review award</button>
+            <button v-if="canApproveCurrentAward" type="button" class="btn btn-warning btn-sm" :disabled="awardActionSaving" @click="approveCurrentAward"><span v-if="awardActionSaving" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:badge-check" class="h-4 w-4" />Approve award</button>
             <button v-if="canConfirmFinalAward" type="button" class="btn btn-success btn-sm" :disabled="awardActionSaving || !challengeState.loaded || challengeState.hasOpenChallenge" @click="confirmFinalAward"><span v-if="awardActionSaving" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:badge-check" class="h-4 w-4" />Confirm final award</button>
             <button v-if="canReverseCurrentAward" type="button" class="btn btn-error btn-outline btn-sm" @click="reverseDialog?.showModal()"><Icon name="lucide:undo-2" class="h-4 w-4" />Reverse award</button>
           </div>
         </div>
 
-        <div v-if="isProductBasedAward && productAwards.length" class="overflow-x-auto">
-          <table class="table table-sm">
-            <thead><tr><th>Product / service</th><th>Lot</th><th class="text-right">Quantity</th><th class="text-right">Unit price</th><th>Awarded to</th><th class="text-right">Award value</th></tr></thead>
-            <tbody>
-              <tr v-for="award in productAwards" :key="award.key">
-                <td class="font-medium">{{ award.name }}</td>
-                <td class="text-base-content/65">{{ award.lotName }}</td>
-                <td class="text-right tabular-nums">{{ quantity(award.quantity) }}</td>
-                <td class="text-right tabular-nums">{{ award.unitPrice == null ? '—' : money(award.unitPrice, award.currencyCode) }}</td>
-                <td>{{ award.supplierName }}</td>
-                <td class="text-right font-semibold tabular-nums">{{ money(award.amount, award.currencyCode) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div v-else-if="!isProductBasedAward && lotAwards.length" class="divide-y divide-base-200">
-          <section v-for="award in lotAwards" :key="award.key" :aria-labelledby="`${award.key}-heading`">
-            <div class="grid gap-3 bg-base-200/45 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,0.55fr)_auto] sm:items-center">
-              <div><p class="text-xs text-base-content/50">Lot</p><h3 :id="`${award.key}-heading`" class="font-semibold">{{ award.lotName }}</h3></div>
-              <div><p class="text-xs text-base-content/50">Awarded to</p><p class="font-medium">{{ award.supplierName }}</p></div>
-              <div class="sm:text-right"><p class="text-xs text-base-content/50">Lot award value</p><p class="font-semibold tabular-nums">{{ money(award.amount, award.currencyCode) }}</p></div>
+        <div v-if="scopedAwards.length" class="divide-y divide-base-200">
+          <section v-for="scope in scopedAwards" :key="scope.key" :aria-labelledby="`${scope.key}-heading`">
+            <div class="flex flex-col gap-2 bg-base-200/45 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div><p class="text-xs text-base-content/50">{{ scope.type === 'PRODUCT' ? scope.lot_name || 'Product / service' : 'Lot' }}</p><h3 :id="`${scope.key}-heading`" class="font-semibold">{{ scope.name }}</h3></div>
+              <span class="badge badge-outline badge-sm">{{ scope.type === 'PRODUCT' ? 'Award per product' : 'Award per lot' }}</span>
             </div>
-            <div v-if="award.items.length" class="overflow-x-auto">
+            <div class="overflow-x-auto">
               <table class="table table-sm">
-                <thead><tr><th>Product / service</th><th class="text-right">Quantity</th><th class="text-right">Unit price</th><th class="text-right">Line value</th></tr></thead>
+                <thead><tr><th>Rank</th><th>Bidder</th><th v-if="scope.type === 'PRODUCT'" class="text-right">Quantity</th><th v-if="scope.type === 'PRODUCT'" class="text-right">Unit price</th><th class="text-right">Quoted amount</th><th>Outcome</th></tr></thead>
                 <tbody>
-                  <tr v-for="item in award.items" :key="item.key">
-                    <td class="font-medium">{{ item.name }}</td>
-                    <td class="text-right tabular-nums">{{ quantity(item.quantity) }}</td>
-                    <td class="text-right tabular-nums">{{ item.unitPrice == null ? '—' : money(item.unitPrice, item.currencyCode) }}</td>
-                    <td class="text-right font-semibold tabular-nums">{{ money(item.amount, item.currencyCode) }}</td>
+                  <tr v-for="offer in scope.offers" :key="`${scope.key}:${offer.bid_uuid}`" :class="offer.recommended ? 'bg-success/10' : ''">
+                    <td class="tabular-nums">{{ offer.rank }}</td>
+                    <td class="font-medium">{{ offer.bidder?.name || 'Unknown bidder' }}</td>
+                    <td v-if="scope.type === 'PRODUCT'" class="text-right tabular-nums">{{ quantity(offer.quantity) }}</td>
+                    <td v-if="scope.type === 'PRODUCT'" class="text-right tabular-nums">{{ offer.unit_price == null ? '—' : money(offer.unit_price, tender.award?.currency_code || 'USD') }}</td>
+                    <td class="text-right font-semibold tabular-nums">{{ money(offer.amount, tender.award?.currency_code || 'USD') }}</td>
+                    <td><span v-if="offer.recommended" class="badge badge-success badge-sm"><Icon name="lucide:award" class="h-3.5 w-3.5" />Awarded</span><span v-else class="text-base-content/45">Not awarded</span></td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            <div v-else class="px-5 py-4 text-sm text-base-content/55">No product or service price breakdown was submitted for this lot.</div>
+            <div v-if="scope.type !== 'PRODUCT'" class="border-t border-base-200 px-5 py-4">
+              <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/45">Products / services quoted by awarded bidder</p>
+              <div class="overflow-x-auto"><table class="table table-xs"><thead><tr><th>Product / service</th><th class="text-right">Quantity</th><th class="text-right">Unit price</th><th class="text-right">Line value</th></tr></thead><tbody><tr v-for="item in scope.items" :key="item.key"><td>{{ item.name }}</td><td class="text-right">{{ quantity(item.quantity) }}</td><td class="text-right">{{ money(item.unit_price, tender.award?.currency_code || 'USD') }}</td><td class="text-right font-medium">{{ money(item.amount, tender.award?.currency_code || 'USD') }}</td></tr></tbody></table></div>
+            </div>
           </section>
         </div>
         <div v-else class="p-5"><div role="status" class="alert"><Icon name="lucide:info" class="h-5 w-5" /><span>No award recommendation has been recorded yet.</span></div></div>
       </section>
 
+      <section v-if="awardWorkflow.status && awardWorkflow.status !== 'DRAFT'" class="card card-border bg-base-100 shadow-sm" aria-labelledby="award-control-heading">
+        <div class="card-body gap-5 p-5">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><div><h2 id="award-control-heading" class="font-semibold">Award control</h2><p class="text-sm text-base-content/55">Document, review, approval and standstill record.</p></div><span class="badge" :class="queueStatusClass(tender.award_queue_status)">{{ label(tender.award_queue_status) }}</span></div>
+          <ul class="steps steps-vertical lg:steps-horizontal">
+            <li class="step step-primary">Documents submitted</li>
+            <li class="step" :class="awardWorkflow.reviewed_at || !awardWorkflow.review_required ? 'step-primary' : ''">Review</li>
+            <li class="step" :class="awardWorkflow.approved_at ? 'step-primary' : ''">Approval</li>
+            <li class="step" :class="awardWorkflow.standstill_ends_at ? 'step-primary' : ''">Standstill</li>
+            <li class="step" :class="tender.award?.status === 'FINALIZED' ? 'step-primary' : ''">Accepted & finalized</li>
+          </ul>
+          <div class="grid gap-4 lg:grid-cols-2">
+            <div class="overflow-x-auto rounded-box border border-base-200"><table class="table table-sm"><thead><tr><th>Letter</th><th>Bidder</th><th>File</th></tr></thead><tbody><tr v-for="document in awardWorkflow.documents" :key="document.uuid"><td><span class="badge badge-outline badge-sm">{{ document.type === 'AWARD_LETTER' ? 'Award' : 'Rejection' }}</span></td><td>{{ document.supplier?.name }}</td><td><a v-if="document.url" :href="document.url" target="_blank" rel="noopener" class="link link-primary">{{ document.filename }}</a><span v-else>{{ document.filename }}</span></td></tr></tbody></table></div>
+            <dl class="grid grid-cols-2 gap-3 rounded-box border border-base-200 p-4 text-sm"><div><dt class="text-base-content/50">Contract fee total</dt><dd class="mt-1 font-semibold">{{ money(awardWorkflow.contract_fee_amount, tender.award?.currency_code || 'USD') }}</dd></div><div><dt class="text-base-content/50">Legal source</dt><dd class="mt-1">SI 9 of 2026</dd></div><div><dt class="text-base-content/50">Reviewed</dt><dd class="mt-1">{{ formatDate(awardWorkflow.reviewed_at) }}</dd></div><div><dt class="text-base-content/50">Approved</dt><dd class="mt-1">{{ formatDate(awardWorkflow.approved_at) }}</dd></div></dl>
+          </div>
+        </div>
+      </section>
+
       <TendersAwardChallengePanel :key="`${tender.uuid}:${tender.award?.status || 'none'}`" :tender="tender" hide-award-summary @challenge-state="setChallengeState" @updated="loadTender" />
     </template>
+
+    <dialog ref="awardDialog" class="modal">
+      <div class="modal-box max-w-3xl">
+        <h2 class="text-lg font-semibold">Create award</h2>
+        <p class="mt-1 text-sm text-base-content/60">Attach one letter for every bidder. Winning bidders receive award letters; unsuccessful bidders receive rejection letters.</p>
+        <form class="mt-5 space-y-4" @submit.prevent="submitAwardDocuments">
+          <div class="overflow-x-auto rounded-box border border-base-200"><table class="table table-sm"><thead><tr><th>Bidder</th><th>Outcome</th><th>Required document</th></tr></thead><tbody><tr v-for="bidder in bidders" :key="bidder.id"><td class="font-medium">{{ bidder.name }}</td><td><span class="badge badge-sm" :class="bidder.awarded ? 'badge-success' : 'badge-ghost'">{{ bidder.awarded ? 'Awarded' : 'Not awarded' }}</span></td><td><input type="file" accept=".pdf,.doc,.docx" class="file-input file-input-sm w-full" required @change="setAwardFile(bidder.id, $event)" /><p class="mt-1 text-xs text-base-content/45">{{ bidder.awarded ? 'Award letter' : 'Rejection letter' }}</p></td></tr></tbody></table></div>
+          <label class="fieldset"><span class="fieldset-legend">Submission note (optional)</span><textarea v-model.trim="awardComments" class="textarea min-h-20 w-full" maxlength="5000" /></label>
+          <div v-if="documentError" role="alert" class="alert alert-error"><Icon name="lucide:triangle-alert" class="h-5 w-5" /><span>{{ documentError }}</span></div>
+          <div class="modal-action"><button type="button" class="btn" :disabled="awardActionSaving" @click="awardDialog?.close()">Cancel</button><button type="submit" class="btn btn-primary" :disabled="awardActionSaving || bidders.some(bidder => !awardFiles[bidder.id])"><span v-if="awardActionSaving" class="loading loading-spinner loading-sm" /><Icon v-else name="lucide:send" class="h-4 w-4" />Submit award</button></div>
+        </form>
+      </div>
+      <form method="dialog" class="modal-backdrop"><button>close</button></form>
+    </dialog>
 
     <dialog ref="reverseDialog" class="modal">
       <div class="modal-box">
@@ -96,9 +118,12 @@ definePageMeta({ layout: 'default', sanctum: { authOnly: true } })
 useHead({ title: 'Award details' })
 const route = useRoute()
 const { can, guardPage, guardAction } = useCheckPermission()
-const { getTenderAwardWorkspace, publishTenderAward, finalizeTenderAward, reverseTenderAward } = useTenderHelper()
+const { getTenderAwardWorkspace, submitTenderAward, reviewTenderAward, publishTenderAward, finalizeTenderAward, reverseTenderAward } = useTenderHelper()
+const { presignAndUpload } = useS3Upload()
 const canAccessAwards = computed(() => can('can.access.awards'))
 const canAccessTenders = computed(() => can('can.access.petenders'))
+const canCreateAward = computed(() => can('can.create.award'))
+const canReviewAward = computed(() => can('can.review.award'))
 const canApproveAward = computed(() => can('can.approve.award'))
 const canFinalizeAward = computed(() => can('can.finalize.award'))
 const canReverseAward = computed(() => can('can.reverse.award'))
@@ -111,16 +136,38 @@ const actionMessage = ref('')
 const actionSucceeded = ref(false)
 const reversalReason = ref('')
 const reverseDialog = ref(null)
+const awardDialog = ref(null)
+const awardFiles = reactive({})
+const awardComments = ref('')
+const documentError = ref('')
 const challengeState = ref({ loaded: false, hasOpenChallenge: false })
 const label = value => String(value || '').replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase())
-const queueStatusClass = status => ({ AWAITING_AWARD_RECOMMENDATION: 'badge-ghost', AWAITING_AWARD_GENERATION: 'badge-warning', AWAITING_FINAL_AWARD: 'badge-info', AWARD_GENERATED: 'badge-success' }[status] || 'badge-ghost')
+const queueStatusClass = status => ({ AWAITING_AWARD_RECOMMENDATION: 'badge-ghost', AWAITING_AWARD_GENERATION: 'badge-warning', AWAITING_AWARD_REVIEW: 'badge-info', AWAITING_AWARD_APPROVAL: 'badge-warning', AWAITING_FINAL_AWARD: 'badge-info', AWARD_GENERATED: 'badge-success' }[status] || 'badge-ghost')
 const money = (amount, currency = 'USD') => new Intl.NumberFormat('en-ZW', { style: 'currency', currency: currency || 'USD' }).format(Number(amount || 0))
 const quantity = value => value == null ? '—' : new Intl.NumberFormat('en-ZW', { maximumFractionDigits: 2 }).format(Number(value))
+const formatDate = value => value ? new Date(value).toLocaleString('en-ZW', { dateStyle: 'medium', timeStyle: 'short' }) : '—'
 const scopedAwards = computed(() => tender.value?.scoped_awards ?? [])
+const awardWorkflow = computed(() => tender.value?.award_workflow ?? {})
 const isProductBasedAward = computed(() => String(tender.value?.response_rules || '').toUpperCase() === 'SELECTED')
-const canPublishAward = computed(() => tender.value?.award?.status === 'DRAFT' && canApproveAward.value)
+const canSubmitAward = computed(() => tender.value?.award?.status === 'DRAFT' && canCreateAward.value)
+const canReviewCurrentAward = computed(() => tender.value?.award?.status === 'PENDING_REVIEW' && canReviewAward.value)
+const canApproveCurrentAward = computed(() => tender.value?.award?.status === 'PENDING_APPROVAL' && canApproveAward.value)
 const canConfirmFinalAward = computed(() => ['PUBLISHED', 'STANDSTILL'].includes(tender.value?.award?.status) && canFinalizeAward.value)
 const canReverseCurrentAward = computed(() => canReverseAward.value && tender.value?.award?.status === 'PUBLISHED' && tender.value?.status === 'STANDSTILL')
+const bidders = computed(() => {
+  if (tender.value?.award_bidders?.length) return tender.value.award_bidders
+  const rows = new Map()
+  scopedAwards.value.forEach((scope) => {
+    ;(scope.offers || []).forEach((offer) => {
+      const id = Number(offer.bidder?.id)
+      if (!id) return
+      const current = rows.get(id) || { id, name: offer.bidder?.name || 'Unknown bidder', awarded: false }
+      current.awarded ||= Boolean(offer.recommended)
+      rows.set(id, current)
+    })
+  })
+  return [...rows.values()].sort((a, b) => Number(b.awarded) - Number(a.awarded) || a.name.localeCompare(b.name))
+})
 const productAwards = computed(() => scopedAwards.value.filter(award => award.type === 'PRODUCT').map(award => ({
   key: award.key,
   name: award.name || 'Unnamed product / service',
@@ -181,7 +228,46 @@ async function performAwardAction(permission, operation, successMessage) {
 }
 
 async function createOfficialNotice() {
-  await performAwardAction('can.approve.award', () => publishTenderAward(tender.value.uuid), 'Official award notice created and standstill started.')
+  await performAwardAction('can.approve.award', () => publishTenderAward(tender.value.uuid), 'Award approved and standstill started.')
+}
+
+function setAwardFile(companyId, event) {
+  const [file] = event.target.files || []
+  if (file) awardFiles[companyId] = file
+  else delete awardFiles[companyId]
+}
+
+async function submitAwardDocuments() {
+  if (!guardAction('can.create.award', 'You do not have permission to create awards.')) return
+  awardActionSaving.value = true
+  documentError.value = ''
+  try {
+    const documents = []
+    for (const bidder of bidders.value) {
+      const file = awardFiles[bidder.id]
+      const upload = await presignAndUpload(file, 'tender-awards')
+      if (!upload.ok) throw new Error(upload.error)
+      documents.push({ supplier_company_id: bidder.id, type: bidder.awarded ? 'AWARD_LETTER' : 'REJECTION_LETTER', disk: 's3', path: upload.key, filename: file.name, mime_type: file.type || null, size: file.size })
+    }
+    const { data, status, error } = await submitTenderAward(tender.value.uuid, { documents, comments: awardComments.value || null })
+    if (!status.value) throw error.value
+    actionSucceeded.value = true
+    actionMessage.value = data.value?.message || 'Award submitted.'
+    awardDialog.value?.close()
+    Object.keys(awardFiles).forEach(key => delete awardFiles[key])
+    awardComments.value = ''
+    await loadTender()
+  } catch (exception) {
+    documentError.value = exception?.data?.message || exception?.response?._data?.message || exception?.message || 'Award documents could not be submitted.'
+  } finally { awardActionSaving.value = false }
+}
+
+async function reviewCurrentAward() {
+  await performAwardAction('can.review.award', () => reviewTenderAward(tender.value.uuid), 'Award reviewed and forwarded for approval.')
+}
+
+async function approveCurrentAward() {
+  await performAwardAction('can.approve.award', () => publishTenderAward(tender.value.uuid), 'Award approved and standstill started.')
 }
 
 async function confirmFinalAward() {

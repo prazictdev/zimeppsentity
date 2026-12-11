@@ -965,9 +965,27 @@ export const useTenderHelper = () => {
     }
   }
 
-  const publishTenderAward = async (uuid) => {
+  const submitTenderAward = async (uuid, payload) => {
     try {
-      const data = await client(`/api/v1/me/tenders/${uuid}/award/publish`, { method: 'POST' })
+      const data = await client(`/api/v1/me/tenders/${uuid}/award/submit`, { method: 'POST', body: payload })
+      return { data: ref(data), status: ref(true), error: ref(null) }
+    } catch (err) {
+      return { data: ref(null), status: ref(false), error: ref(err) }
+    }
+  }
+
+  const reviewTenderAward = async (uuid, comments = null) => {
+    try {
+      const data = await client(`/api/v1/me/tenders/${uuid}/award/review`, { method: 'POST', body: { comments } })
+      return { data: ref(data), status: ref(true), error: ref(null) }
+    } catch (err) {
+      return { data: ref(null), status: ref(false), error: ref(err) }
+    }
+  }
+
+  const publishTenderAward = async (uuid, comments = null) => {
+    try {
+      const data = await client(`/api/v1/me/tenders/${uuid}/award/publish`, { method: 'POST', body: { comments } })
       return { data: ref(data), status: ref(true), error: ref(null) }
     } catch (err) {
       return { data: ref(null), status: ref(false), error: ref(err) }
@@ -1470,6 +1488,8 @@ export const useTenderHelper = () => {
     getTenderAwardWorkspace,
     getAwardTenders,
     saveTenderAward,
+    submitTenderAward,
+    reviewTenderAward,
     publishTenderAward,
     finalizeTenderAward,
     reverseTenderAward,
