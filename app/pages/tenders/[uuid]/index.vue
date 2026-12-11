@@ -252,6 +252,12 @@
         @updated="refresh"
       />
 
+      <TendersConsultancyNegotiationPanel
+        v-if="activeTab === 'evaluation' && currentStage.key === 'NEGOTIATION'"
+        :tender="tender"
+        @updated="refresh"
+      />
+
       <!-- Invited suppliers for invitation-only procurement methods -->
       <div v-if="activeTab === 'overview' && invitationMode" class="card border border-warning/30 bg-base-100 shadow-sm">
         <div class="card-body gap-4 p-4 sm:p-5">
@@ -749,10 +755,20 @@ const lcsEvaluationStatus = ref('')
 const lcsRequiresSpoc = ref(false)
 const evaluationMethodName = computed(() => tender.value?.bidevaluationmethod?.name || tender.value?.evaluationcriterion?.name || 'Not specified')
 const evaluationMethodCode = computed(() => tender.value?.bidevaluationmethod?.code || tender.value?.evaluationcriterion?.code || '')
+const consultancyWorkflow = computed(() => tender.value?.consultancy_workflow ?? {})
+const eoiRequired = computed(() => Boolean(tender.value?.consultancy_eoi?.required))
+const consultancySpocRequired = computed(() => {
+  const status = String(consultancyWorkflow.value.recommendation_status || '')
+  if (consultancyWorkflow.value.spoc_required || status.startsWith('SPOC_')) return true
+  if (status === 'APPROVED_FOR_NEGOTIATION') return false
+  return null
+})
 const lifecycleProfile = computed(() => resolveTenderLifecycle({
   procurementMethodCode: tender.value?.procurementmethod?.code,
   procurementMethodName: tender.value?.procurementmethod?.name,
   evaluationMethodCode: evaluationMethodCode.value,
+  eoiRequired: eoiRequired.value,
+  spocRequired: consultancySpocRequired.value,
 }))
 const stageDefinitions = computed(() => lifecycleProfile.value.stages.filter(stage => !(
   isLcs.value && stage.key === 'SPOC_REVIEW' && !lcsRequiresSpoc.value
@@ -767,9 +783,11 @@ const isRfpEvaluationStage = computed(() => isConsultancy.value
 const availableActions = ref([])
 const cancellation = ref(null)
 const destructiveActionNames = ['suspend', 'request_cancellation', 'approve_cancellation']
-const hiddenStageActions = ['complete_evaluation']
+const canCompleteConsultancyEvaluation = computed(() => isConsultancy.value
+  && currentStage.value.key === 'NEGOTIATION'
+  && Boolean(consultancyWorkflow.value.negotiation_completed))
 const primaryActions = computed(() => availableActions.value.filter(action => !destructiveActionNames.includes(action)
-  && !hiddenStageActions.includes(action)
+  && (action !== 'complete_evaluation' || canCompleteConsultancyEvaluation.value)
   && (action !== 'start_evaluation' || canEvaluate.value)))
 const destructiveActions = computed(() => availableActions.value.filter(action => destructiveActionNames.includes(action)))
 const transitions = ref([])
@@ -783,11 +801,12 @@ const historyTab = { key: 'history', label: 'Audit history', icon: 'lucide:histo
 const controlsTab = { key: 'controls', label: 'Procurement controls', icon: 'lucide:shield-alert' }
 const detailTabs = computed(() => {
   const committee = { key: 'evaluation-committee', label: 'Evaluation committee', icon: 'lucide:users' }
-  if (currentStage.value.key === 'PREPARATION') return [overviewTab, ...(isConsultancy.value ? [{ key: 'eoi', label: 'EOI workflow', icon: 'lucide:clipboard-list' }] : []), historyTab, controlsTab]
-  if (currentStage.value.key === 'GOVERNANCE') return [overviewTab, historyTab, controlsTab]
-  if (currentStage.value.key === 'MARKET' || publicationMonitor.value?.is_open === false) return [overviewTab, clarificationsTab, addendaTab, historyTab, controlsTab]
-  if (currentStage.value.key === 'OPENING') return [overviewTab, historyTab, controlsTab]
-  if (['EVALUATION', 'SHORTLISTING'].includes(currentStage.value.key)) return [...(isRfpEvaluationStage.value ? [{ key: 'evaluation', label: 'RFP evaluation', icon: 'lucide:list-checks' }] : []), ...(canAssignEvaluationCommittee.value ? [committee] : []), overviewTab, historyTab, controlsTab]
+  if (['EOI', 'EOI_SHORTLIST'].includes(currentStage.value.key)) return [{ key: 'eoi', label: 'EOI workflow', icon: 'lucide:clipboard-list' }, overviewTab, historyTab, controlsTab]
+  if (['PREPARATION', 'RFP_PREPARATION'].includes(currentStage.value.key)) return [overviewTab, historyTab, controlsTab]
+  if (['GOVERNANCE', 'RFP_GOVERNANCE'].includes(currentStage.value.key)) return [overviewTab, historyTab, controlsTab]
+  if (['MARKET', 'RFP_MARKET'].includes(currentStage.value.key) || publicationMonitor.value?.is_open === false) return [overviewTab, clarificationsTab, addendaTab, historyTab, controlsTab]
+  if (['OPENING', 'RFP_OPENING'].includes(currentStage.value.key)) return [overviewTab, historyTab, controlsTab]
+  if (isEvaluationWorkspaceStage.value) return [{ key: 'evaluation', label: currentStage.value.key === 'NEGOTIATION' ? 'Negotiation' : 'RFP evaluation', icon: currentStage.value.key === 'NEGOTIATION' ? 'lucide:handshake' : 'lucide:list-checks' }, ...(canAssignEvaluationCommittee.value ? [committee] : []), overviewTab, historyTab, controlsTab]
   if (currentStage.value.key === 'AWARD') return [overviewTab, historyTab, controlsTab]
   return [overviewTab, historyTab, controlsTab]
 })
@@ -938,6 +957,13 @@ const actionMeta = {
     commentRequired: false,
     prompt: 'Start the confidential method-specific evaluation with the appointed committee.',
   },
+  complete_evaluation: {
+    label: 'Complete consultancy evaluation',
+    icon: 'lucide:badge-check',
+    btnClass: 'btn-success',
+    commentRequired: false,
+    prompt: 'Close the successful negotiation, generate the award recommendation and move this tender to the Award workspace.',
+  },
   issue_intention: {
     label: 'Issue intention to award',
     icon: 'lucide:award',
@@ -1003,23 +1029,6 @@ const actionMeta = {
   },
 }
 
-const STATUS_ORDER = [
-  'DRAFT',
-  'METHOD_DETERMINED',
-  'PENDING_REVIEW',
-  'PENDING_APPROVAL',
-  'APPROVED',
-  'PUBLISHED',
-  'SUBMISSIONS_CLOSED',
-  'OPENED',
-  'UNDER_EVALUATION',
-  'EVALUATED',
-  'INTENTION_TO_AWARD',
-  'STANDSTILL',
-  'AWARDED',
-  'CONTRACTED',
-]
-
 const lcsWorkflowStage = {
   CHAIR_REVIEW: 'SHORTLISTING',
   PMU_REVIEW: 'PMU_REVIEW',
@@ -1028,10 +1037,20 @@ const lcsWorkflowStage = {
   SPOC_REVIEW: 'SPOC_REVIEW',
   SPOC_NOT_CERTIFIED: 'SPOC_REVIEW',
 }
+const consultancyStageOverride = computed(() => {
+  if (!isConsultancy.value || String(tender.value?.procurementmethod?.code || '').toUpperCase() !== 'RFP') return ''
+  return resolveConsultancyLifecycleStage({
+    tenderStatus: tender.value?.status === 'PUBLISHED' && publicationMonitor.value?.is_open === false ? 'SUBMISSIONS_CLOSED' : tender.value?.status,
+    eoiRequired: eoiRequired.value,
+    eoiStatus: consultancyWorkflow.value.eoi_status,
+    eoiEvaluationStatus: consultancyWorkflow.value.eoi_evaluation_status,
+    recommendationStatus: consultancyWorkflow.value.recommendation_status,
+  })
+})
 const lifecycleStageOverride = computed(() => isLcs.value
   && lcsWorkflowStage[lcsEvaluationStatus.value]
   ? lcsWorkflowStage[lcsEvaluationStatus.value]
-  : '')
+  : consultancyStageOverride.value)
 const currentStage = computed(() => stageDefinitions.value.find(stage => stage.key === lifecycleStageOverride.value)
   || stageDefinitions.value.find(stage => stage.statuses.includes(
     tender.value?.status === 'PUBLISHED' && publicationMonitor.value?.is_open === false ? 'SUBMISSIONS_CLOSED' : tender.value?.status,
@@ -1044,16 +1063,16 @@ const isEvaluationWorkspaceStage = computed(() => [
   'PMU_REVIEW',
   'ACCOUNTING_OFFICER_REVIEW',
   'SPOC_REVIEW',
+  'NEGOTIATION',
 ].includes(currentStage.value.key))
 const currentStageNumber = computed(() => Math.max(1, stageDefinitions.value.findIndex(stage => stage.key === currentStage.value.key) + 1))
 const stageTrack = computed(() => {
-  const currentIndex = STATUS_ORDER.indexOf(tender.value?.status)
   const activeStageIndex = stageDefinitions.value.findIndex(stage => stage.key === currentStage.value.key)
   return stageDefinitions.value.map((stage, index) => ({
     ...stage,
     current: index === activeStageIndex,
-    completed: currentIndex >= 0 && index < activeStageIndex,
-    reached: currentIndex >= 0 && index <= activeStageIndex,
+    completed: activeStageIndex >= 0 && index < activeStageIndex,
+    reached: activeStageIndex >= 0 && index <= activeStageIndex,
   }))
 })
 

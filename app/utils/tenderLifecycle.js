@@ -1,5 +1,11 @@
 const STAGE_STATUS = {
   PREPARATION: ['DRAFT', 'METHOD_DETERMINED'],
+  EOI: ['DRAFT', 'PENDING_REVIEW', 'PENDING_APPROVAL', 'APPROVED', 'PUBLISHED'],
+  EOI_SHORTLIST: ['SUBMISSIONS_CLOSED', 'OPENED', 'UNDER_EVALUATION'],
+  RFP_PREPARATION: ['DRAFT', 'METHOD_DETERMINED'],
+  RFP_GOVERNANCE: ['PENDING_REVIEW', 'PENDING_APPROVAL', 'APPROVED'],
+  RFP_MARKET: ['PUBLISHED'],
+  RFP_OPENING: ['SUBMISSIONS_CLOSED', 'OPENED'],
   GOVERNANCE: ['PENDING_REVIEW', 'PENDING_APPROVAL', 'APPROVED'],
   MARKET: ['PUBLISHED'],
   OPENING: ['SUBMISSIONS_CLOSED', 'OPENED'],
@@ -8,12 +14,19 @@ const STAGE_STATUS = {
   PMU_REVIEW: ['UNDER_EVALUATION'],
   ACCOUNTING_OFFICER_REVIEW: ['UNDER_EVALUATION'],
   SPOC_REVIEW: ['UNDER_EVALUATION'],
+  NEGOTIATION: ['UNDER_EVALUATION'],
   AWARD: ['EVALUATED', 'INTENTION_TO_AWARD', 'STANDSTILL', 'AWARDED'],
   CONTRACT: ['CONTRACTED', 'COMPLETED'],
 }
 
 const icon = {
   PREPARATION: 'lucide:file-pen-line',
+  EOI: 'lucide:megaphone',
+  EOI_SHORTLIST: 'lucide:list-filter',
+  RFP_PREPARATION: 'lucide:file-pen-line',
+  RFP_GOVERNANCE: 'lucide:badge-check',
+  RFP_MARKET: 'lucide:send',
+  RFP_OPENING: 'lucide:folder-open',
   GOVERNANCE: 'lucide:badge-check',
   MARKET: 'lucide:megaphone',
   OPENING: 'lucide:folder-open',
@@ -22,6 +35,7 @@ const icon = {
   PMU_REVIEW: 'lucide:clipboard-check',
   ACCOUNTING_OFFICER_REVIEW: 'lucide:badge-check',
   SPOC_REVIEW: 'lucide:landmark',
+  NEGOTIATION: 'lucide:handshake',
   AWARD: 'lucide:trophy',
   CONTRACT: 'lucide:file-signature',
 }
@@ -50,7 +64,32 @@ function identity(value) {
   return String(value || '').trim().toUpperCase()
 }
 
-export function resolveTenderLifecycle({ procurementMethodCode, procurementMethodName, evaluationMethodCode } = {}) {
+export function resolveConsultancyLifecycleStage({ tenderStatus, eoiRequired = false, eoiStatus, eoiEvaluationStatus, recommendationStatus } = {}) {
+  const status = identity(tenderStatus)
+  const noticeStatus = identity(eoiStatus)
+  const shortlistStatus = identity(eoiEvaluationStatus)
+  const reportStatus = identity(recommendationStatus)
+
+  if (eoiRequired && noticeStatus !== 'EVALUATED') {
+    return shortlistStatus || ['CLOSED', 'EVALUATED'].includes(noticeStatus) ? 'EOI_SHORTLIST' : 'EOI'
+  }
+  if (['DRAFT', 'METHOD_DETERMINED'].includes(status)) return 'RFP_PREPARATION'
+  if (['PENDING_REVIEW', 'PENDING_APPROVAL', 'APPROVED'].includes(status)) return 'RFP_GOVERNANCE'
+  if (status === 'PUBLISHED') return 'RFP_MARKET'
+  if (['SUBMISSIONS_CLOSED', 'OPENED'].includes(status)) return 'RFP_OPENING'
+  if (status === 'UNDER_EVALUATION') {
+    if (reportStatus === 'PMU_REVIEW') return 'PMU_REVIEW'
+    if (reportStatus === 'ACCOUNTING_OFFICER_REVIEW') return 'ACCOUNTING_OFFICER_REVIEW'
+    if (reportStatus.startsWith('SPOC_')) return 'SPOC_REVIEW'
+    if (reportStatus === 'APPROVED_FOR_NEGOTIATION') return 'NEGOTIATION'
+    return 'EVALUATION'
+  }
+  if (['EVALUATED', 'INTENTION_TO_AWARD', 'STANDSTILL', 'AWARDED'].includes(status)) return 'AWARD'
+  if (['CONTRACTED', 'COMPLETED'].includes(status)) return 'CONTRACT'
+  return ''
+}
+
+export function resolveTenderLifecycle({ procurementMethodCode, procurementMethodName, evaluationMethodCode, eoiRequired = false, spocRequired = null } = {}) {
   const procurementCode = identity(procurementMethodCode)
   const procurementIdentity = `${procurementCode} ${identity(procurementMethodName)}`
   const evaluationCode = identity(evaluationMethodCode)
@@ -89,18 +128,28 @@ export function resolveTenderLifecycle({ procurementMethodCode, procurementMetho
               ? 'Assess the approved single-source consultant and document the negotiation and value-for-money decision.'
               : 'Evaluate technical proposals and, where the selected method requires it, open and assess financial proposals.'
 
+    const stages = [
+      ...(eoiRequired ? [
+        stage('EOI', 'Expression of interest', 'Publish the EOI, receive responses and close the submission window before qualification.'),
+        stage('EOI_SHORTLIST', 'EOI shortlist', 'Evaluate EOI responses and obtain the required PMU, Accounting Officer and SPOC approval for the shortlist.'),
+      ] : []),
+      stage('RFP_PREPARATION', 'RFP preparation', 'Prepare the terms of reference, proposal data sheet, selection method and shortlisted participation route.'),
+      stage('RFP_GOVERNANCE', 'RFP review & approval', 'Reviewers and approvers validate the RFP and its selection structure before issue.'),
+      stage('RFP_MARKET', 'RFP issued', 'Issue the RFP to eligible consultants and manage clarifications and addenda before closing.'),
+      stage('RFP_OPENING', evaluationCode === 'QBS' ? 'Technical proposal opening' : 'Proposal opening', evaluationCode === 'QBS' ? 'Open technical proposals through the controlled opening workflow.' : 'Open proposals using the envelope sequence required by the selection method.'),
+      stage('EVALUATION', evaluationLabel, evaluationSummary),
+      stage('PMU_REVIEW', 'PMU review', 'The PMU reviews the evaluation record, ranking, signed minutes and recommendation.'),
+      stage('ACCOUNTING_OFFICER_REVIEW', 'Accounting Officer', 'The Accounting Officer decides the recommendation and the applicable oversight route.'),
+      ...(spocRequired !== false ? [stage('SPOC_REVIEW', spocRequired ? 'SPOC review' : 'SPOC (if required)', 'Complete statutory oversight when the value and applicable rules require SPOC certification.')] : []),
+      stage('NEGOTIATION', 'Contract negotiation', 'Negotiate with the method-compliant ranked consultant and record a successful or failed outcome.'),
+      stage('AWARD', 'Award', 'Create and approve the award, issue notices, complete standstill and confirm the final award.'),
+      stage('CONTRACT', 'Consultancy contract', 'Record the negotiated consultancy contract and monitor the assignment.'),
+    ]
+
     return {
       code: evaluationCode || 'RFP',
       name: consultancyName ? `${consultancyName} RFP` : 'Request for Proposals',
-      stages: [
-        stage('PREPARATION', 'RFP preparation', 'Prepare the terms of reference, proposal data sheet, selection method and shortlisted participation route.'),
-        stage('GOVERNANCE', 'RFP review & approval', 'Reviewers and approvers validate the RFP and its selection structure before issue.'),
-        stage('MARKET', 'RFP issued', 'Issue the RFP and manage consultant clarifications and addenda before closing.'),
-        stage('OPENING', evaluationCode === 'QBS' ? 'Technical proposal opening' : 'Proposal opening', evaluationCode === 'QBS' ? 'Open technical proposals through the controlled opening workflow.' : 'Open proposals using the envelope sequence required by the selection method.'),
-        stage('EVALUATION', evaluationLabel, evaluationSummary),
-        stage('AWARD', isDirect || ['QBS', 'CQS', 'SSS'].includes(evaluationCode) ? 'Negotiation & award' : 'Recommendation & award', 'Complete the recommendation, required negotiation or approvals, standstill where applicable, and final award.'),
-        stage('CONTRACT', 'Consultancy contract', 'Record the negotiated consultancy contract and monitor the assignment.'),
-      ],
+      stages,
     }
   }
 

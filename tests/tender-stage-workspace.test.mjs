@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { compileTemplate, parse } from '@vue/compiler-sfc';
-import { resolveTenderLifecycle } from '../app/utils/tenderLifecycle.js';
+import { resolveConsultancyLifecycleStage, resolveTenderLifecycle } from '../app/utils/tenderLifecycle.js';
 
 const pageUrl = new URL('../app/pages/tenders/[uuid]/index.vue', import.meta.url);
 const pageSource = fs.readFileSync(pageUrl, 'utf8');
@@ -14,6 +14,9 @@ const awardWorkspaceUrl = new URL('../app/pages/awards/[uuid].vue', import.meta.
 const awardWorkspaceSource = fs.readFileSync(awardWorkspaceUrl, 'utf8');
 const { descriptor: awardWorkspaceDescriptor } = parse(awardWorkspaceSource);
 const lcsApiSource = fs.readFileSync(new URL('../app/features/least-cost-selection/api.js', import.meta.url), 'utf8');
+const negotiationPanelUrl = new URL('../app/components/tenders/ConsultancyNegotiationPanel.vue', import.meta.url);
+const negotiationPanelSource = fs.readFileSync(negotiationPanelUrl, 'utf8');
+const { descriptor: negotiationPanelDescriptor } = parse(negotiationPanelSource);
 
 test('tender detail template compiles', () => {
   const result = compileTemplate({ source: descriptor.template.content, filename: pageUrl.pathname, id: 'tender-stage-workspace' });
@@ -26,7 +29,7 @@ test('organizes tender detail into stage-specific workspaces', () => {
   assert.ok(pageSource.includes('Current stage'));
   assert.ok(pageSource.includes('Actions for this stage'));
   assert.ok(pageSource.includes('defaultStageTab'));
-  assert.ok(pageSource.includes("['EVALUATION', 'SHORTLISTING'].includes(currentStage.value.key)"));
+  assert.ok(pageSource.includes('if (isEvaluationWorkspaceStage.value)'));
   assert.deepEqual(stages.find(stage => stage.key === 'EVALUATION').statuses, ['UNDER_EVALUATION']);
   assert.deepEqual(stages.find(stage => stage.key === 'AWARD').statuses, ['EVALUATED', 'INTENTION_TO_AWARD', 'STANDSTILL', 'AWARDED']);
   assert.equal(pageSource.includes("const awardTab = { key: 'award'"), false);
@@ -44,13 +47,14 @@ test('derives lifecycle labels from procurement and evaluation methods', () => {
   assert.equal(rfq.stages.find(stage => stage.key === 'EVALUATION').label, 'Quotation evaluation');
 
   const qcbs = resolveTenderLifecycle({ procurementMethodCode: 'RFP', evaluationMethodCode: 'QCBS' });
-  assert.equal(qcbs.stages.find(stage => stage.key === 'OPENING').label, 'Proposal opening');
+  assert.equal(qcbs.stages.find(stage => stage.key === 'RFP_OPENING').label, 'Proposal opening');
   assert.equal(qcbs.stages.find(stage => stage.key === 'EVALUATION').label, 'QCBS evaluation');
   assert.match(qcbs.stages.find(stage => stage.key === 'EVALUATION').summary, /quality and cost scores/i);
+  assert.deepEqual(qcbs.stages.map(stage => stage.key), ['RFP_PREPARATION', 'RFP_GOVERNANCE', 'RFP_MARKET', 'RFP_OPENING', 'EVALUATION', 'PMU_REVIEW', 'ACCOUNTING_OFFICER_REVIEW', 'SPOC_REVIEW', 'NEGOTIATION', 'AWARD', 'CONTRACT']);
 
   const qbs = resolveTenderLifecycle({ procurementMethodCode: 'RFP', evaluationMethodCode: 'QBS' });
-  assert.equal(qbs.stages.find(stage => stage.key === 'OPENING').label, 'Technical proposal opening');
-  assert.equal(qbs.stages.find(stage => stage.key === 'AWARD').label, 'Negotiation & award');
+  assert.equal(qbs.stages.find(stage => stage.key === 'RFP_OPENING').label, 'Technical proposal opening');
+  assert.equal(qbs.stages.find(stage => stage.key === 'NEGOTIATION').label, 'Contract negotiation');
 
   const competitive = resolveTenderLifecycle({ procurementMethodName: 'Competitive Bidding', evaluationMethodCode: 'LCS' });
   assert.equal(competitive.stages.find(stage => stage.key === 'EVALUATION').label, 'Least-cost evaluation');
@@ -61,11 +65,39 @@ test('derives lifecycle labels from procurement and evaluation methods', () => {
   assert.equal(competitive.stages.find(stage => stage.key === 'ACCOUNTING_OFFICER_REVIEW').label, 'Accounting Officer');
   assert.equal(competitive.stages.find(stage => stage.key === 'SPOC_REVIEW').label, 'SPOC review');
 
-  for (const [code, expectedAward] of [['FBS', 'Recommendation & award'], ['CQS', 'Negotiation & award'], ['SSS', 'Negotiation & award']]) {
+  for (const code of ['FBS', 'CQS', 'SSS']) {
     const profile = resolveTenderLifecycle({ procurementMethodCode: 'RFP', evaluationMethodCode: code });
     assert.equal(profile.stages.find(stage => stage.key === 'EVALUATION').label, `${code} evaluation`);
-    assert.equal(profile.stages.find(stage => stage.key === 'AWARD').label, expectedAward);
+    assert.equal(profile.stages.find(stage => stage.key === 'AWARD').label, 'Award');
   }
+});
+
+test('models the complete consultancy EOI to award lifecycle', () => {
+  const profile = resolveTenderLifecycle({ procurementMethodCode: 'RFP', evaluationMethodCode: 'QCBS', eoiRequired: true, spocRequired: true });
+  assert.deepEqual(profile.stages.map(stage => stage.key), [
+    'EOI', 'EOI_SHORTLIST', 'RFP_PREPARATION', 'RFP_GOVERNANCE', 'RFP_MARKET', 'RFP_OPENING',
+    'EVALUATION', 'PMU_REVIEW', 'ACCOUNTING_OFFICER_REVIEW', 'SPOC_REVIEW', 'NEGOTIATION', 'AWARD', 'CONTRACT',
+  ]);
+  assert.equal(resolveConsultancyLifecycleStage({ tenderStatus: 'PUBLISHED', eoiRequired: true, eoiStatus: 'PUBLISHED' }), 'EOI');
+  assert.equal(resolveConsultancyLifecycleStage({ tenderStatus: 'UNDER_EVALUATION', eoiRequired: true, eoiStatus: 'CLOSED', eoiEvaluationStatus: 'PMU_REVIEW' }), 'EOI_SHORTLIST');
+  assert.equal(resolveConsultancyLifecycleStage({ tenderStatus: 'DRAFT', eoiRequired: true, eoiStatus: 'EVALUATED' }), 'RFP_PREPARATION');
+  assert.equal(resolveConsultancyLifecycleStage({ tenderStatus: 'UNDER_EVALUATION', recommendationStatus: 'PMU_REVIEW' }), 'PMU_REVIEW');
+  assert.equal(resolveConsultancyLifecycleStage({ tenderStatus: 'UNDER_EVALUATION', recommendationStatus: 'ACCOUNTING_OFFICER_REVIEW' }), 'ACCOUNTING_OFFICER_REVIEW');
+  assert.equal(resolveConsultancyLifecycleStage({ tenderStatus: 'UNDER_EVALUATION', recommendationStatus: 'SPOC_SUBMITTED' }), 'SPOC_REVIEW');
+  assert.equal(resolveConsultancyLifecycleStage({ tenderStatus: 'UNDER_EVALUATION', recommendationStatus: 'APPROVED_FOR_NEGOTIATION' }), 'NEGOTIATION');
+  assert.equal(resolveConsultancyLifecycleStage({ tenderStatus: 'EVALUATED' }), 'AWARD');
+  assert.ok(pageSource.includes('TendersConsultancyNegotiationPanel'));
+  assert.ok(pageSource.includes("label: 'Complete consultancy evaluation'"));
+});
+
+test('provides an actionable ranked consultancy negotiation workspace', () => {
+  const result = compileTemplate({ source: negotiationPanelDescriptor.template.content, filename: negotiationPanelUrl.pathname, id: 'consultancy-negotiation-panel' });
+  assert.deepEqual(result.errors, []);
+  assert.ok(negotiationPanelSource.includes('getTenderEvaluationResults'));
+  assert.ok(negotiationPanelSource.includes('getTenderConsultancyNegotiations'));
+  assert.ok(negotiationPanelSource.includes('saveTenderConsultancyNegotiation'));
+  assert.ok(negotiationPanelSource.includes('Save negotiation outcome'));
+  assert.ok(negotiationPanelSource.includes('Complete consultancy evaluation'));
 });
 
 test('loads the large tender specification only when its information tab is opened', () => {
@@ -73,9 +105,10 @@ test('loads the large tender specification only when its information tab is open
   assert.ok(pageSource.includes("if (activeTab.value === 'overview') loadDetails()"));
 });
 
-test('does not show the ambiguous complete evaluation lifecycle action', () => {
-  assert.ok(pageSource.includes("const hiddenStageActions = ['complete_evaluation']"));
-  assert.equal(pageSource.includes("label: 'Complete evaluation'"), false);
+test('only exposes completion after a successful consultancy negotiation', () => {
+  assert.ok(pageSource.includes("action !== 'complete_evaluation' || canCompleteConsultancyEvaluation.value"));
+  assert.ok(pageSource.includes('consultancyWorkflow.value.negotiation_completed'));
+  assert.ok(pageSource.includes("label: 'Complete consultancy evaluation'"));
 });
 
 test('implements the evaluated award recommendation on the award page', () => {
