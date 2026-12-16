@@ -29,3 +29,19 @@ test('uses a green background treatment for completed readiness tabs', () => {
   assert.match(source, /consolidationComplete: consolidations\.every/);
   assert.match(source, /groupedItems\.consolidated\.reduce/);
 });
+
+test('does not mark consolidation or issues complete for an empty plan', () => {
+  const stages = getPlanCompletionStages({
+    report: { tier1: { checks: [] } },
+    itemCount: 0,
+    pmuCount: 0,
+    unresolved: 0,
+    classificationComplete: false,
+    consolidationComplete: true,
+  });
+
+  assert.equal(stages.find(stage => stage.key === 'items')?.complete, false);
+  assert.equal(stages.find(stage => stage.key === 'consolidation')?.complete, false);
+  assert.equal(stages.find(stage => stage.key === 'issues')?.complete, false);
+  assert.equal(stages.filter(stage => !stage.navigationOnly && stage.complete).length, 0);
+});
