@@ -13,7 +13,18 @@
         <dl class="flex shrink-0 items-stretch">
           <div class="flex items-center gap-2 border-l border-base-200 px-4 py-3"><dt class="flex items-center gap-1.5 text-xs text-base-content/50"><Icon name="lucide:wallet" class="h-3.5 w-3.5" />Total budget</dt><dd class="font-mono text-sm font-bold" :title="`${plan?.currency?.code || currencySymbol} ${formatAmount(planTotal)}`"><span class="mr-1 text-xs font-semibold text-base-content/55">{{ plan?.currency?.code || currencySymbol }}</span>{{ formatAmount(planTotal) }}</dd></div>
           <div class="flex items-center gap-2 border-l border-base-200 px-4 py-3"><dt class="flex items-center gap-1.5 text-xs text-base-content/50"><Icon name="lucide:list" class="h-3.5 w-3.5" />Plan items</dt><dd class="text-sm font-bold">{{ totalItems }}</dd></div>
-          <div class="flex items-center gap-2 border-l border-base-200 px-4 py-3"><dt class="flex items-center gap-1.5 text-xs text-base-content/50"><Icon name="lucide:alert-triangle" class="h-3.5 w-3.5" />Issues</dt><dd class="text-sm font-bold" :class="unresolvedCount > 0 ? 'text-warning' : 'text-success'">{{ unresolvedCount }}</dd></div>
+          <div v-if="unresolvedCount > 0" class="flex items-center border-l border-base-200 px-2 py-2">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm gap-2 border border-error/25 bg-error/5 text-error hover:border-error/40 hover:bg-error/10"
+              :aria-label="`Open ${unresolvedCount} unresolved plan issues`"
+              @click="openIssuesDialog"
+            >
+              <Icon name="lucide:alert-triangle" class="h-4 w-4" />
+              <span>Issues</span>
+              <span class="badge badge-error badge-sm min-w-6">{{ unresolvedCount }}</span>
+            </button>
+          </div>
         </dl>
 
         <div class="flex shrink-0 items-center gap-2 border-l border-base-200 px-4 py-2">
@@ -22,6 +33,37 @@
         </div>
       </div>
     </header>
+
+    <dialog ref="issuesDialog" class="modal">
+      <div class="modal-box max-w-5xl overflow-hidden p-0">
+        <header class="flex items-start justify-between gap-4 border-b border-base-200 px-5 py-4">
+          <div class="flex min-w-0 items-start gap-3">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-error/10 text-error">
+              <Icon name="lucide:alert-triangle" class="h-5 w-5" />
+            </span>
+            <div>
+              <h2 class="text-lg font-bold">Plan issues</h2>
+              <p class="text-sm text-base-content/60">Map unresolved imported values to the correct master data.</p>
+            </div>
+          </div>
+          <button type="button" class="btn btn-circle btn-ghost btn-sm" aria-label="Close plan issues" @click="closeIssuesDialog">
+            <Icon name="lucide:x" class="h-4 w-4" />
+          </button>
+        </header>
+        <div class="max-h-[70vh] overflow-y-auto px-5 pb-5">
+          <AnnualprocurementplansItemIssues
+            ref="issuesPanelRef"
+            :plan-uuid="planUuid"
+            @resolved="onResolved"
+          />
+        </div>
+        <footer class="flex items-center justify-between gap-3 border-t border-base-200 bg-base-200/30 px-5 py-3">
+          <span class="text-xs text-base-content/55">{{ unresolvedCount }} unresolved row{{ unresolvedCount === 1 ? '' : 's' }}</span>
+          <button type="button" class="btn btn-primary btn-sm" @click="closeIssuesDialog">Done</button>
+        </footer>
+      </div>
+      <form method="dialog" class="modal-backdrop"><button type="button" @click="closeIssuesDialog">Close</button></form>
+    </dialog>
 
     <AnnualprocurementplansCompletion ref="completionRef" :plan-uuid="planUuid" :active-tab="activeTab" @select="activeTab = $event" />
 
@@ -196,14 +238,6 @@
 
         <div v-else-if="activeTab === 'consolidation'">
           <AnnualprocurementplansConsolidation :plan-uuid="planUuid" :can-edit="canEditPlan" @count-change="onConsolidationCountChange" />
-        </div>
-
-        <!-- Issues -->
-        <div v-else-if="activeTab === 'issues'">
-          <AnnualprocurementplansItemIssues
-            :plan-uuid="planUuid"
-            @resolved="onResolved"
-          />
         </div>
 
         <!-- Disposal Plan -->
@@ -428,7 +462,15 @@ const toast = useToast();
 
 const activeTab = ref('items');
 const completionRef = ref(null);
+const issuesDialog = ref(null);
+const issuesPanelRef = ref(null);
 const exportingPlan = ref(false);
+
+const openIssuesDialog = async () => {
+  issuesDialog.value?.showModal?.();
+  await issuesPanelRef.value?.reload?.();
+};
+const closeIssuesDialog = () => issuesDialog.value?.close?.();
 
 const downloadPlan = async () => {
   if (exportingPlan.value) return;
@@ -598,6 +640,7 @@ const onResolved = async () => {
     store.fetchItemTotalsByAwardType(props.planUuid),
     store.fetchUnresolved(props.planUuid),
   ]);
+  await completionRef.value?.refresh();
 };
 
 const actionLabel = (action) => ({

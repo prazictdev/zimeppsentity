@@ -50,8 +50,8 @@ const props = defineProps({
 });
 defineEmits(['select']);
 const store = useAnnualprocurementplanStore();
-const { getGroupedItems, getPmuMembers, getUnresolved, getUnspscValidation, getConsolidationCandidates } = useAnnualprocurementplanHelper();
-const fallbackStages = () => getPlanCompletionStages({ report: {}, itemCount: 0, pmuCount: 0, unresolved: 0, classificationComplete: null, consolidationComplete: null })
+const { getGroupedItems, getPmuMembers, getUnspscValidation, getConsolidationCandidates } = useAnnualprocurementplanHelper();
+const fallbackStages = () => getPlanCompletionStages({ report: {}, itemCount: 0, pmuCount: 0, classificationComplete: null, consolidationComplete: null })
   .map(stage => stage.navigationOnly ? stage : ({ ...stage, complete: null, message: 'Readiness status is not available yet.' }));
 const stages = ref(fallbackStages());
 const loading = ref(false);
@@ -79,23 +79,21 @@ const refresh = async () => {
       store.runAnalysis(props.planUuid),
       getGroupedItems(props.planUuid, { page: 1, per_page: 1 }),
       getPmuMembers(props.planUuid, { page: 1, per_page: 1 }),
-      getUnresolved(props.planUuid),
       getUnspscValidation(props.planUuid),
       getConsolidationCandidates(props.planUuid),
     ]);
     if (id !== requestId) return;
-    const [report, itemsResult, pmuResult, unresolvedResult, classificationResult, consolidationResult] = results;
-    const requestResults = [itemsResult, pmuResult, unresolvedResult, classificationResult, consolidationResult];
+    const [report, itemsResult, pmuResult, classificationResult, consolidationResult] = results;
+    const requestResults = [itemsResult, pmuResult, classificationResult, consolidationResult];
     if (!report || requestResults.some(result => result.error.value || result.data.value?.data == null)) throw new Error('Incomplete response');
-    const [groupedItems, pmu, unresolved, classification, consolidations] = requestResults.map(result => result.data.value.data);
-    if (!Array.isArray(report.tier1?.checks) || !Array.isArray(groupedItems.consolidated) || !Array.isArray(unresolved) || !Array.isArray(consolidations) || groupedItems.individual?.total == null || pmu.total == null) throw new Error('Incomplete response');
+    const [groupedItems, pmu, classification, consolidations] = requestResults.map(result => result.data.value.data);
+    if (!Array.isArray(report.tier1?.checks) || !Array.isArray(groupedItems.consolidated) || !Array.isArray(consolidations) || groupedItems.individual?.total == null || pmu.total == null) throw new Error('Incomplete response');
     const itemCount = Number(groupedItems.individual.total)
       + groupedItems.consolidated.reduce((sum, group) => sum + Number(group.item_count ?? 0), 0);
     stages.value = getPlanCompletionStages({
       report,
       itemCount,
       pmuCount: Number(pmu.total),
-      unresolved: unresolved.reduce((sum, row) => sum + Number(row.count ?? 0), 0),
       classificationComplete: classification.can_submit === true,
       consolidationComplete: consolidations.every(group => group.is_consolidated),
     });

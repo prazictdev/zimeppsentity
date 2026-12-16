@@ -8,7 +8,6 @@ test('removes the misleading item compliance readiness tab', () => {
     report: { can_submit: true, tier1: { checks: [] } },
     itemCount: 1,
     pmuCount: 1,
-    unresolved: 0,
     classificationComplete: true,
     consolidationComplete: true,
   });
@@ -30,18 +29,17 @@ test('uses a green background treatment for completed readiness tabs', () => {
   assert.match(source, /groupedItems\.consolidated\.reduce/);
 });
 
-test('does not mark consolidation or issues complete for an empty plan', () => {
+test('does not include issues in readiness and does not mark consolidation complete for an empty plan', () => {
   const stages = getPlanCompletionStages({
     report: { tier1: { checks: [] } },
     itemCount: 0,
     pmuCount: 0,
-    unresolved: 0,
     classificationComplete: false,
     consolidationComplete: true,
   });
 
   assert.equal(stages.find(stage => stage.key === 'items')?.complete, false);
   assert.equal(stages.find(stage => stage.key === 'consolidation')?.complete, false);
-  assert.equal(stages.find(stage => stage.key === 'issues')?.complete, false);
+  assert.equal(stages.some(stage => stage.key === 'issues'), false);
   assert.equal(stages.filter(stage => !stage.navigationOnly && stage.complete).length, 0);
 });
