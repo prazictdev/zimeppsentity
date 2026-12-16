@@ -17,21 +17,22 @@ const compileVue = relativePath => {
   return source;
 };
 
-test('the plan ledger exposes the full procurement cycle and Excel export', () => {
+test('the plan ledger exposes a compact milestone schedule and Excel export', () => {
   const detail = compileVue('app/components/annualprocurementplans/detail.vue');
   const itemRow = compileVue('app/components/annualprocurementplans/planItemRow.vue');
   const consolidatedRow = compileVue('app/components/annualprocurementplans/consolidatedPlanItemRow.vue');
   const helper = readFileSync(new URL('../app/composables/useAnnualprocurementplanHelper.js', import.meta.url), 'utf8');
 
-  for (const heading of ['Classification', 'EOI window', 'Bid window', 'Evaluation &amp; SPOC', 'Award to contract', 'Delivery', 'Cycle time']) {
+  for (const heading of ['EOI Dates', 'Bid Date', 'Evaluation Date', 'SPOC', 'Standstill', 'Negotiation', 'Delivery', 'Cycle time']) {
     assert.match(detail, new RegExp(heading));
   }
   assert.match(detail, /Export Excel/);
   assert.match(itemRow, /schedule_requirements/);
   assert.match(itemRow, /allowances\.evaluation/);
   assert.match(itemRow, /allowances\.spoc/);
-  assert.match(itemRow, /cycle\.required/);
-  assert.match(consolidatedRow, /colspan="16"/);
+  assert.match(itemRow, /evaluation_closing_date/);
+  assert.match(itemRow, /formatDayNumber/);
+  assert.match(consolidatedRow, /colspan="15"/);
   assert.match(helper, /\$\{base\}\/\$\{planUuid\}\/export/);
   assert.match(helper, /responseType: 'blob'/);
 });

@@ -1,20 +1,23 @@
 <template>
   <tr class="group align-top transition-colors hover:bg-base-200/50" :class="{ 'bg-warning/5': isUnresolved }">
     <td>
-      <div class="flex items-start gap-2.5">
-        <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md" :class="isUnresolved ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'">
+      <div class="flex items-start gap-2">
+        <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md" :class="isUnresolved ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'">
           <Icon :name="isUnresolved ? 'lucide:alert-triangle' : 'lucide:package'" class="h-3.5 w-3.5" />
         </span>
         <div class="min-w-0">
           <div class="font-mono text-xs font-semibold text-base-content/60">{{ item.reference_no || '—' }}</div>
-          <div class="mt-0.5 line-clamp-2 font-medium" :title="item.description">{{ item.description }}</div>
-          <div v-if="item.comments" class="mt-1 line-clamp-2 text-xs text-base-content/45" :title="item.comments">{{ item.comments }}</div>
+          <div class="line-clamp-1 font-medium" :title="item.description">{{ item.description }}</div>
+          <div class="mt-0.5 text-xs text-base-content/50">
+            <span class="font-mono">{{ item.unspsc?.code || 'No UNSPSC' }}</span>
+            <span v-if="item.unspsc?.name"> · {{ item.unspsc.name }}</span>
+          </div>
+          <div class="mt-1 flex flex-wrap items-center gap-1">
+            <span :class="['badge badge-xs', item.is_utilized ? 'badge-success' : 'badge-warning']">{{ item.is_utilized ? 'Utilized' : 'Available' }}</span>
+            <span v-for="flag in activeFlags" :key="flag" class="badge badge-outline badge-xs">{{ flag }}</span>
+          </div>
         </div>
       </div>
-    </td>
-    <td>
-      <div class="font-mono text-xs font-semibold">{{ item.unspsc?.code || '—' }}</div>
-      <div class="mt-1 line-clamp-2 text-xs text-base-content/55" :title="item.unspsc?.name">{{ item.unspsc?.name || 'Not classified' }}</div>
     </td>
     <td>
       <div :class="['font-medium', groupWarn ? 'text-warning' : '']">{{ groupLabel }}</div>
@@ -23,14 +26,11 @@
     </td>
     <td>
       <div class="font-medium">{{ sourceOfFundsLabel }}</div>
-      <div class="mt-1 text-xs text-base-content/55">{{ unitLabel }}</div>
-    </td>
-    <td>
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span class="badge badge-ghost badge-sm whitespace-nowrap">{{ item.award_type === 'FRAMEWORK' ? 'Framework' : 'Award' }}</span>
-        <span class="text-xs text-base-content/55">{{ item.quarter || 'No quarter' }}</span>
+      <div class="text-xs text-base-content/55">{{ unitLabel }} · {{ item.expensecategory || 'No expense category' }}</div>
+      <div class="mt-1 flex flex-wrap items-center gap-1">
+        <span class="badge badge-ghost badge-xs whitespace-nowrap">{{ item.award_type === 'FRAMEWORK' ? 'Framework' : 'Award' }}</span>
+        <span class="badge badge-outline badge-xs">{{ item.quarter || 'No quarter' }}</span>
       </div>
-      <div class="mt-1 text-xs text-base-content/55">{{ item.expensecategory || 'No expense category' }}</div>
     </td>
     <td class="text-right font-mono tabular-nums">{{ formatAmount(item.quantity) }}</td>
     <td class="text-right font-mono tabular-nums">{{ formatAmount(item.unit_cost) }}</td>
@@ -39,49 +39,32 @@
       <div class="mt-1 text-xs text-base-content/50">Balance <span class="font-mono tabular-nums">{{ formatAmount(item.remaining_balance) }}</span></div>
     </td>
     <td>
-      <div class="flex flex-wrap items-center gap-1">
-        <span :class="['badge badge-sm whitespace-nowrap', item.is_utilized ? 'badge-success' : 'badge-warning']">{{ item.is_utilized ? 'Utilized' : 'Available' }}</span>
-        <span v-for="flag in activeFlags" :key="flag" class="badge badge-outline badge-xs">{{ flag }}</span>
-      </div>
-      <div v-if="!activeFlags.length" class="mt-1 text-xs text-base-content/40">No procurement flags</div>
-    </td>
-    <td>
       <template v-if="item.eoi">
-        <DateRange :start="item.eoi_publication_date" :end="item.eoi_closing_date" />
-        <div class="mt-1 text-xs text-base-content/50">Pre-qualification window</div>
+        <DateRange :start="item.eoi_publication_date" :end="item.eoi_closing_date" :days="requirements.eoi_days" />
       </template>
-      <span v-else class="text-xs text-base-content/40">Not required</span>
+      <span v-else class="text-xs text-base-content/40">—</span>
     </td>
     <td>
-      <DateRange :start="item.bid_notice_publication_date" :end="item.bid_closing_date" />
-      <div class="mt-1 text-xs text-base-content/50">Advertising: {{ formatDays(advertisingDays) }}</div>
+      <DateRange :start="item.bid_notice_publication_date" :end="item.bid_closing_date" :days="advertisingDays" />
     </td>
     <td>
-      <div class="text-xs font-semibold">Evaluation: {{ formatDays(allowances.evaluation) }}</div>
-      <div class="mt-1 text-xs" :class="item.spoc ? 'text-base-content/65' : 'text-base-content/40'">
-        SPOC: {{ item.spoc ? formatDays(allowances.spoc) : 'Not required' }}
-      </div>
-      <div class="mt-1 text-xs text-base-content/50">From bid closing</div>
+      <DateRange :start="requirements.evaluation_start_date" :end="requirements.evaluation_closing_date" :days="allowances.evaluation" />
     </td>
-    <td>
-      <div class="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-xs">
-        <span class="text-base-content/45">Award</span><span class="font-medium">{{ formatDate(item.publish_award_notice) }}</span>
-        <span class="text-base-content/45">Standstill</span><span>{{ formatDays(allowances.standstill) }}</span>
-        <span class="text-base-content/45">Negotiation</span><span>{{ formatDays(negotiationDays) }}</span>
-        <span class="text-base-content/45">Contract</span><span class="font-medium">{{ formatDate(item.contract_signing) }}</span>
-      </div>
+    <td class="text-right font-mono font-semibold tabular-nums">
+      {{ item.spoc ? formatDayNumber(allowances.spoc) : '—' }}
     </td>
-    <td>
-      <div class="text-xs"><span class="text-base-content/45">Lead:</span> <span class="font-medium">{{ formatDays(item.lead_time_days) }}</span></div>
-      <div class="mt-1 text-xs"><span class="text-base-content/45">Expected:</span> <span class="font-medium">{{ formatDate(item.expected_delivery_date) }}</span></div>
-      <div class="mt-1 line-clamp-2 text-xs text-base-content/50" :title="item.minimum_service_delivery_standard?.name">
-        {{ item.minimum_service_delivery_standard?.name || 'No service standard' }}
-      </div>
+    <td class="text-right font-mono font-semibold tabular-nums">
+      {{ formatDayNumber(allowances.standstill) }}
     </td>
-    <td>
-      <div class="text-xs"><span class="text-base-content/45">Planned:</span> <span class="font-semibold">{{ formatDays(cycle.planned ?? item.cycle_days) }}</span></div>
-      <div class="mt-1 text-xs"><span class="text-base-content/45">Required:</span> <span class="font-semibold">{{ formatDays(cycle.required) }}</span></div>
-      <span class="badge badge-xs mt-1.5" :class="scheduleStatusClass">{{ scheduleStatusLabel }}</span>
+    <td class="text-right font-mono font-semibold tabular-nums">
+      {{ formatDayNumber(negotiationDays) }}
+    </td>
+    <td class="text-right font-mono font-semibold tabular-nums" :title="item.expected_delivery_date ? `Expected ${formatDate(item.expected_delivery_date)}` : ''">
+      {{ formatDayNumber(item.lead_time_days) }}
+    </td>
+    <td class="text-right">
+      <div class="font-mono font-bold tabular-nums">{{ formatDayNumber(cycle.planned ?? item.cycle_days) }}</div>
+      <span class="badge badge-xs mt-1" :class="scheduleStatusClass">{{ scheduleStatusLabel }}</span>
     </td>
     <td class="w-36 min-w-36">
       <div class="flex items-center justify-end gap-1">
@@ -109,6 +92,7 @@ const DateRange = defineComponent({
   props: {
     start: { type: String, default: '' },
     end: { type: String, default: '' },
+    days: { type: Number, default: null },
   },
   setup(rangeProps) {
     const format = value => {
@@ -116,10 +100,11 @@ const DateRange = defineComponent({
       const date = new Date(`${String(value).slice(0, 10)}T00:00:00`);
       return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
     };
-    return () => h('div', { class: 'text-xs whitespace-nowrap' }, [
-      h('div', { class: 'font-medium' }, format(rangeProps.start)),
-      h('div', { class: 'my-0.5 text-base-content/35' }, '↓'),
-      h('div', { class: 'font-medium' }, format(rangeProps.end)),
+    return () => h('div', { class: 'whitespace-nowrap text-xs font-medium tabular-nums' }, [
+      `${format(rangeProps.start)} → ${format(rangeProps.end)}`,
+      rangeProps.days == null
+        ? null
+        : h('span', { class: 'ml-1 font-normal text-base-content/50' }, `(${rangeProps.days})`),
     ]);
   },
 });
@@ -146,10 +131,10 @@ const formatDate = value => {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
 };
 
-const formatDays = value => {
+const formatDayNumber = value => {
   if (value === null || value === undefined || value === '') return '—';
   const days = Number(value);
-  return Number.isFinite(days) ? `${days} day${days === 1 ? '' : 's'}` : '—';
+  return Number.isFinite(days) ? days.toLocaleString() : '—';
 };
 
 const requirements = computed(() => props.item.schedule_requirements ?? {});

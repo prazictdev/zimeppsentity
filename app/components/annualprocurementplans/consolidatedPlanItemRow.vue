@@ -9,6 +9,7 @@
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="font-mono text-xs font-semibold text-base-content/65">{{ group.reference_no || '—' }}</span>
             <span class="badge badge-success badge-soft badge-xs">Consolidated</span>
+            <span v-if="containsExemption" class="badge badge-outline badge-xs">Includes exemption</span>
           </div>
           <div class="mt-0.5 line-clamp-2 font-semibold" :title="group.name">{{ group.name }}</div>
           <div class="mt-1 text-xs text-base-content/55">Built from {{ group.item_count }} plan items</div>
@@ -16,21 +17,15 @@
       </div>
     </td>
     <td>
-      <div class="font-mono text-xs font-semibold">Multiple</div>
-      <div class="mt-1 text-xs text-base-content/55">See source items</div>
-    </td>
-    <td>
       <div class="font-medium">{{ groupLabel }}</div>
       <div class="mt-1 text-xs text-base-content/55">{{ methodLabel }}</div>
     </td>
     <td>
       <div class="font-medium">{{ fundingLabel }}</div>
-      <div class="mt-1 text-xs text-base-content/55">{{ unitLabel }}</div>
-    </td>
-    <td>
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="badge badge-ghost badge-sm">{{ awardLabel }}</span>
-        <span class="text-xs text-base-content/55">Combined line</span>
+      <div class="text-xs text-base-content/55">{{ unitLabel }}</div>
+      <div class="mt-1 flex flex-wrap items-center gap-1">
+        <span class="badge badge-ghost badge-xs">{{ awardLabel }}</span>
+        <span class="badge badge-outline badge-xs">Combined</span>
       </div>
     </td>
     <td class="text-right font-mono tabular-nums">{{ formatAmount(group.total_quantity) }}</td>
@@ -39,17 +34,8 @@
       <div class="font-mono font-semibold tabular-nums">{{ formatAmount(group.total_budget) }}</div>
       <div class="mt-1 text-xs text-base-content/50">Balance <span class="font-mono tabular-nums">{{ formatAmount(group.remaining_balance) }}</span></div>
     </td>
-    <td>
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span class="badge badge-success badge-soft badge-sm">{{ group.item_count }} items combined</span>
-        <span v-if="containsExemption" class="badge badge-outline badge-xs">Includes exemption</span>
-      </div>
-    </td>
-    <td v-for="column in scheduleColumns" :key="column" class="text-xs text-base-content/50">
-      See source items
-    </td>
-    <td>
-      <span class="badge badge-ghost badge-xs">Mixed schedules</span>
+    <td v-for="column in scheduleColumns" :key="column" class="text-right text-xs text-base-content/45">
+      —
     </td>
     <td class="w-36 min-w-36 text-right">
       <button
@@ -65,7 +51,7 @@
   </tr>
 
   <tr v-if="expanded" class="bg-base-200/35">
-    <td colspan="16" class="p-0">
+    <td colspan="15" class="p-0">
       <section class="mx-3 my-3 overflow-hidden rounded-box border border-success/25 bg-base-100" :aria-label="`Items consolidated under ${group.reference_no}`">
         <header class="flex flex-wrap items-center justify-between gap-2 border-b border-base-200 bg-success/5 px-4 py-3">
           <div>
@@ -133,7 +119,7 @@ const fundingLabel = computed(() => uniqueValue(item => item.sourceoffunds?.name
 const unitLabel = computed(() => uniqueValue(item => item.unitofmeasure?.name, 'No unit'));
 const containsExemption = computed(() => children.value.some(item => item.exemption_request_item_id != null));
 const awardLabel = computed(() => props.group.award_type === 'FRAMEWORK' ? 'Framework' : 'Award');
-const scheduleColumns = ['eoi', 'bid', 'evaluation', 'contract', 'delivery'];
+const scheduleColumns = ['eoi', 'bid', 'evaluation', 'spoc', 'standstill', 'negotiation', 'delivery', 'cycle'];
 
 const formatAmount = (value) => {
   const number = Number(value);

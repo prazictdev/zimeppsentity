@@ -116,25 +116,24 @@
                 {{ (itemsSearch || activeFilterCount > 0) ? 'No items match the current search or filters.' : 'No items yet. Add an item to start building the plan.' }}
               </div>
               <div v-else class="overflow-x-auto">
-                <table class="table table-sm min-w-[3100px]">
+                <table class="table table-xs min-w-[2520px]">
                   <thead class="bg-base-200/70 text-base-content/65">
                     <tr>
-                      <th class="min-w-80">Item</th>
-                      <th class="min-w-52">Classification</th>
-                      <th class="min-w-64">Procurement</th>
-                      <th class="min-w-48">Funding &amp; unit</th>
-                      <th class="min-w-40">Planning</th>
+                      <th class="min-w-72">Item</th>
+                      <th class="min-w-56">Procurement</th>
+                      <th class="min-w-56">Planning</th>
                       <th class="text-right">Quantity</th>
                       <th class="text-right">Unit cost</th>
-                      <th class="min-w-40 text-right">Budget</th>
-                      <th class="min-w-52">Status and flags</th>
-                      <th class="min-w-48">EOI window</th>
-                      <th class="min-w-52">Bid window</th>
-                      <th class="min-w-48">Evaluation &amp; SPOC</th>
-                      <th class="min-w-56">Award to contract</th>
-                      <th class="min-w-52">Delivery</th>
-                      <th class="min-w-44">Cycle time</th>
-                      <th class="w-36 min-w-36 text-right">Actions</th>
+                      <th class="min-w-36 text-right">Budget</th>
+                      <th class="min-w-52">EOI Dates</th>
+                      <th class="min-w-52">Bid Date</th>
+                      <th class="min-w-52">Evaluation Date</th>
+                      <th class="min-w-24 text-right">SPOC <span class="font-normal">(days)</span></th>
+                      <th class="min-w-28 text-right">Standstill <span class="font-normal">(days)</span></th>
+                      <th class="min-w-28 text-right">Negotiation <span class="font-normal">(days)</span></th>
+                      <th class="min-w-24 text-right">Delivery <span class="font-normal">(days)</span></th>
+                      <th class="min-w-32 text-right">Cycle time <span class="font-normal">(days)</span></th>
+                      <th class="w-32 min-w-32 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
