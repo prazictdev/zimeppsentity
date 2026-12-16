@@ -10,6 +10,7 @@ test('keeps the plan summary content in one horizontal row', () => {
   assert.match(detailSource, /flex min-w-max items-center border-l-4 border-primary/);
   assert.match(detailSource, /<dl class="flex shrink-0 items-stretch">/);
   assert.match(detailSource, /AnnualprocurementplansAnalyzePlan/);
+  assert.match(detailSource, /AnnualprocurementplansAnalyzePlan v-if="showPreparationSteps && totalItems > 0"/);
   assert.match(detailSource, /AnnualprocurementplansWorkflowActions/);
 });
 

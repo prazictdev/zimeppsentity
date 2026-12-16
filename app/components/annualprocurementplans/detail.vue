@@ -17,7 +17,7 @@
         </dl>
 
         <div class="flex shrink-0 items-center gap-2 border-l border-base-200 px-4 py-2">
-          <AnnualprocurementplansAnalyzePlan v-if="showPreparationSteps" :plan-uuid="planUuid" :can-edit="canEditPlan" />
+          <AnnualprocurementplansAnalyzePlan v-if="showPreparationSteps && totalItems > 0" :plan-uuid="planUuid" :can-edit="canEditPlan" />
           <AnnualprocurementplansWorkflowActions :plan-uuid="planUuid" />
         </div>
       </div>
