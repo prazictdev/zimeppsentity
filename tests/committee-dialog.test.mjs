@@ -11,7 +11,7 @@ globalThis.ShadowRoot ??= class ShadowRoot {};
 function componentModule(file, mocks = '', imports = {}) {
   const { descriptor } = parse(fs.readFileSync(new URL(file, import.meta.url), 'utf8'));
   let code = compileScript(descriptor, { id: file, inlineTemplate: true }).content;
-  code = `import { ref, computed, watch, nextTick } from 'vue';\n${mocks}\n${code}`;
+  code = `import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue';\n${mocks}\n${code}`;
   code = code.replace(/from (["'])([^"']+)\1/g, (match, quote, name) => {
     const resolved = imports[name] ?? (name === 'vue' ? import.meta.resolve('vue') : null);
     return resolved ? `from '${resolved}'` : match;
@@ -20,7 +20,9 @@ function componentModule(file, mocks = '', imports = {}) {
 }
 
 const detailsModule = componentModule('../app/components/committees/details.vue');
-const memberEditorModule = componentModule('../app/components/committees/member-editor.vue', '', {
+const memberEditorModule = componentModule('../app/components/committees/member-editor.vue', `
+  const useCommitteeHelper = () => ({ searchAccounts: async () => ({ data: [] }) });
+`, {
   '~/utils/CommitteeSchema': new URL('../app/utils/CommitteeSchema.js', import.meta.url).href,
 });
 const editorModule = componentModule('../app/components/committees/editor.vue', `
@@ -131,11 +133,33 @@ test('opens a separate member form from the active committee view', async () => 
     assert.match(mounted.memberDialog.openedContent, /Add committee member/);
     assert.match(mounted.memberDialog.openedContent, /Full name/);
     assert.match(mounted.memberDialog.openedContent, /Email address/);
+    assert.match(mounted.memberDialog.openedContent, /Staff/);
+    assert.match(mounted.memberDialog.openedContent, /External user/);
+    assert.match(mounted.memberDialog.openedContent, /Has account/);
+    assert.doesNotMatch(mounted.memberDialog.openedContent, /Professional profile/);
+    assert.doesNotMatch(mounted.memberDialog.openedContent, /Qualifications/);
+    assert.doesNotMatch(mounted.memberDialog.openedContent, /Work history/);
     assert.match(content(mounted.dialog), /Jane/);
     assert.equal(committee.members.length, 1);
     assert.deepEqual(mounted.errors, []);
     await mounted.editor.open({ ...committee, status: 'ARCHIVED' }, true);
     assert.doesNotMatch(content(mounted.dialog), /Add member/);
+  } finally {
+    mounted.unmount();
+  }
+});
+
+test('shows qualifications and work history only when adding a PMU member', async () => {
+  const mounted = mountEditor();
+  try {
+    await mounted.editor.open({ uuid: 'pmu', name: 'PMU', type: 'PMU', status: 'ACTIVE', company_id: 1, members: [] }, true);
+    const nodes = node => [node, ...node.children.flatMap(nodes)];
+    const button = nodes(mounted.dialog).find(node => node.type === 'button' && content(node).includes('Add member'));
+    await button.props.onClick();
+    assert.match(mounted.memberDialog.openedContent, /Professional profile/);
+    assert.match(mounted.memberDialog.openedContent, /Qualifications/);
+    assert.match(mounted.memberDialog.openedContent, /Work history/);
+    assert.deepEqual(mounted.errors, []);
   } finally {
     mounted.unmount();
   }

@@ -4,6 +4,7 @@ export const useCommitteeHelper = () => {
   return {
     list: () => client(base),
     lookups: () => client(`${base}/lookups`),
+    searchAccounts: (params) => client(`${base}/account-users`, { query: params }),
     save: (payload, uuid) => client(uuid ? `${base}/${uuid}` : base, { method: uuid ? 'PUT' : 'POST', body: payload }),
     archive: (uuid) => client(`${base}/${uuid}`, { method: 'DELETE' }),
     attachments: (planUuid) => client(`/api/v1/annual-procurement-plans/${planUuid}/committees`),

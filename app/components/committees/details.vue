@@ -51,7 +51,7 @@
               <th scope="col">Designation</th>
               <th scope="col">Role</th>
               <th v-if="committee.type === 'PMU'" scope="col">PMU position</th>
-              <th v-if="committee.type !== 'DISPOSAL'" scope="col">Profile</th>
+              <th v-if="committee.type === 'PMU'" scope="col">Profile</th>
               <th v-if="canEdit" scope="col" class="text-right">Actions</th>
             </tr>
           </thead>
@@ -66,6 +66,7 @@
                     <div>
                       <p class="font-medium text-base-content">{{ member.name }}</p>
                       <p class="mt-0.5 text-xs text-base-content/55">{{ member.email }}</p>
+                      <p class="mt-1 text-xs text-base-content/45">{{ member.member_type === 'EXTERNAL' ? 'External user' : 'Staff' }}{{ member.user_id ? ' · Account linked' : '' }}</p>
                     </div>
                   </div>
                 </th>
@@ -75,7 +76,7 @@
                   <span v-if="member.is_head" class="badge badge-soft badge-primary badge-sm">Head of PMU</span>
                   <span v-else class="text-base-content/45">Member</span>
                 </td>
-                <td v-if="committee.type !== 'DISPOSAL'">
+                <td v-if="committee.type === 'PMU'">
                   <button type="button" class="btn btn-ghost btn-sm whitespace-nowrap" :aria-expanded="expandedMember === index" @click="expandedMember = expandedMember === index ? null : index">
                     <Icon name="lucide:graduation-cap" class="size-4" />
                     {{ member.qualifications?.length ?? 0 }} · {{ member.workhistory?.length ?? 0 }}
@@ -93,7 +94,7 @@
                   </div>
                 </td>
               </tr>
-              <tr v-if="committee.type !== 'DISPOSAL' && expandedMember === index">
+              <tr v-if="committee.type === 'PMU' && expandedMember === index">
                 <td :colspan="columnCount" class="bg-base-200/25 p-4">
                   <div class="grid gap-4 lg:grid-cols-2">
                     <div class="rounded-lg border border-base-200 bg-base-100 p-3">
@@ -137,7 +138,7 @@ defineEmits(['add-member', 'edit-member', 'remove-member']);
 const labels = { EVALUATION: 'Evaluation', DISPOSAL: 'Disposal', PMU: 'PMU' };
 const expandedMember = ref(null);
 const members = computed(() => props.committee.members ?? []);
-const columnCount = computed(() => 3 + (props.committee.type === 'PMU' ? 1 : 0) + (props.committee.type !== 'DISPOSAL' ? 1 : 0) + (props.canEdit ? 1 : 0));
+const columnCount = computed(() => 3 + (props.committee.type === 'PMU' ? 2 : 0) + (props.canEdit ? 1 : 0));
 const roleName = roleId => props.roles.find(role => role.id === roleId)?.name || '—';
 const initials = name => (name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?';
 

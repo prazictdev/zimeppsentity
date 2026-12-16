@@ -7,6 +7,12 @@ export const CommitteeSchema = yup.object({
 });
 
 export const CommitteeMemberSchema = yup.object({
+  member_type: yup.string().oneOf(['STAFF', 'EXTERNAL']).required('Select Staff or External user.'),
+  has_account: yup.boolean().required(),
+  user_id: yup.number().nullable().when('has_account', {
+    is: true,
+    then: schema => schema.required('Search for and select the member’s user account.'),
+  }),
   name: yup.string().trim().required('Enter the member’s full name.').max(255),
   email: yup.string().trim().email('Enter a valid email address.').required('Enter the member’s email address.').max(255),
   gender: yup.string().oneOf(['male', 'female'], 'Select the member’s gender.').required('Select the member’s gender.'),
