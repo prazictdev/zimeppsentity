@@ -1,6 +1,11 @@
 export const gridDraftKey = (userId, planUuid) => `app-item-grid:v1:${userId}:${planUuid}`;
 export const exemptionGridDraftKey = (userId, exemptionUuid) => `exemption-item-grid:v1:${userId}:${exemptionUuid}`;
 export const supplementGridDraftKey = (userId, supplementUuid) => `supplement-item-grid:v1:${userId}:${supplementUuid}`;
+export function publicationQuarter(publicationDate) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(publicationDate || ''));
+  const month = Number(match?.[2]);
+  return month >= 1 && month <= 12 ? `Q${Math.ceil(month / 3)}` : null;
+}
 export function newGridRow(uuid) {
   return {
     uuid, reference_no: '', description: '', unspsc_id: null, unspsc_label: '',
@@ -13,8 +18,11 @@ export function newGridRow(uuid) {
   };
 }
 export function gridPayload(row) {
-  return Object.fromEntries(Object.keys(newGridRow(row.uuid)).filter(key => key !== 'unspsc_label')
-    .map(key => [key, row[key] === '' && key !== 'description' ? null : row[key]]));
+  return {
+    ...Object.fromEntries(Object.keys(newGridRow(row.uuid)).filter(key => key !== 'unspsc_label')
+      .map(key => [key, row[key] === '' && key !== 'description' ? null : row[key]])),
+    quarter: publicationQuarter(row.bid_notice_publication_date),
+  };
 }
 export function newExemptionGridRow(uuid) {
   return { ...newGridRow(uuid), grounds: [] };

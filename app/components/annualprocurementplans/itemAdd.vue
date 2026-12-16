@@ -68,7 +68,7 @@
           </div>
         <fieldset :disabled="submitting" :class="['mt-3 min-h-0 min-w-0 flex-1 overflow-auto rounded-xl border border-base-300', fullscreenOpen ? 'h-full' : 'max-h-[65vh]']">
           <table class="item-grid table table-sm">
-            <thead><tr><th>Row</th><th>Item summary *</th><th v-if="showUnspscStep">UNSPSC *</th><th>Reference</th><th v-for="column in lookupColumns" :key="column.key">{{ column.label }}</th><th>Scope</th><th v-if="exemptionMode">Exemption grounds *</th><th>Qty</th><th>Unit cost</th><th>Quarter</th><th>Expense</th><th>Award type</th><th>SPOC</th><th v-for="column in dayColumns" :key="column.key" :title="column.help">{{ column.label }}</th><th v-if="showPrequalificationColumn">Pre-qual.</th><th v-if="showEoiColumns">EOI</th><th v-for="column in flagColumns" :key="column.key">{{ column.label }}</th><th v-for="column in displayedDateColumns" :key="column.key">{{ column.label }}</th><th>Service standard</th><th>Messages</th></tr></thead>
+            <thead><tr><th>Row</th><th>Item summary *</th><th v-if="showUnspscStep">UNSPSC *</th><th>Reference</th><th v-for="column in lookupColumns" :key="column.key">{{ column.label }}</th><th>Scope</th><th v-if="exemptionMode">Exemption grounds *</th><th>Qty</th><th>Unit cost</th><th title="Calculated from the bid notice publication date">Quarter (auto)</th><th>Expense</th><th>Award type</th><th>SPOC</th><th v-for="column in dayColumns" :key="column.key" :title="column.help">{{ column.label }}</th><th v-if="showPrequalificationColumn">Pre-qual.</th><th v-if="showEoiColumns">EOI</th><th v-for="column in flagColumns" :key="column.key">{{ column.label }}</th><th v-for="column in displayedDateColumns" :key="column.key">{{ column.label }}</th><th>Service standard</th><th>Messages</th></tr></thead>
             <tbody><template v-for="row in visibleRows" :key="row.uuid">
               <tr :class="['align-top', showUnspscStep && !row.unspsc_id ? 'bg-warning/10' : '']">
                 <td><span class="block mb-2">{{ rowNumber(row) }}</span><button type="button" class="btn btn-error btn-outline btn-xs btn-square" aria-label="Delete row" title="Delete row" :disabled="row._sent || submitting" @click="removeRow(row)"><Icon name="lucide:trash-2" /></button></td>
@@ -79,7 +79,7 @@
                 <td class="min-w-56"><select v-model="row.competition_scope" class="select select-sm w-44" :disabled="row._sent" aria-label="Preferred competition scope"><option value="DOMESTIC">Domestic</option><option value="INTERNATIONAL">International</option></select></td>
                 <td v-if="exemptionMode" class="min-w-64"><div class="mb-2 flex max-w-64 flex-wrap gap-1"><span v-for="ground in row.grounds || []" :key="ground.exemption_type_id" class="badge badge-outline badge-sm">{{ typeName(ground.exemption_type_id) }}</span><span v-if="!row.grounds?.length" class="text-xs text-warning">No grounds selected</span></div><button type="button" class="btn btn-outline btn-xs" :disabled="row._sent" @click="openGrounds(row)"><Icon name="lucide:tags" />Configure grounds</button></td>
                 <td v-for="field in ['quantity', 'unit_cost']" :key="field"><input v-model.number="row[field]" type="number" min="0" step="0.01" class="input input-sm w-28" :disabled="row._sent" :aria-label="field === 'quantity' ? 'Quantity' : 'Unit cost'" /></td>
-                <td><select v-model="row.quarter" class="select select-sm w-24" :disabled="row._sent" aria-label="Quarter"><option :value="null">Select</option><option v-for="q in ['Q1','Q2','Q3','Q4']" :key="q">{{ q }}</option></select></td>
+                <td><span class="badge badge-ghost" :aria-label="`Quarter ${publicationQuarter(row.bid_notice_publication_date) || 'not available'}`">{{ publicationQuarter(row.bid_notice_publication_date) || '—' }}</span></td>
                 <td><select v-model="row.expensecategory" class="select select-sm w-28" :disabled="row._sent" aria-label="Expense"><option>MOOE</option><option>CapEx</option></select></td>
                 <td>
                   <select v-model="row.award_type" class="select select-sm w-36" :disabled="row._sent" aria-label="Award type">
@@ -155,7 +155,7 @@
 </template>
 
 <script setup>
-import { exemptionGridDraftKey, exemptionGridPayload, gridDraftKey, supplementGridDraftKey, newExemptionGridRow, newGridRow, loadGridDraft, saveGridDraft, uploadGridRows } from '../../utils/planItemGrid';
+import { exemptionGridDraftKey, exemptionGridPayload, gridDraftKey, supplementGridDraftKey, newExemptionGridRow, newGridRow, loadGridDraft, publicationQuarter, saveGridDraft, uploadGridRows } from '../../utils/planItemGrid';
 const props = defineProps({
   planUuid: { type: String, required: true },
   exemptionUuid: { type: String, default: null },
@@ -508,26 +508,4 @@ watch(() => [props.planUuid, props.exemptionUuid, props.supplementUuid, currentU
   background: var(--color-base-200);
 }
 
-.item-grid tr > :nth-child(2):not(.empty-grid) {
-  position: sticky;
-  left: 0;
-  box-sizing: border-box;
-  width: 16rem;
-  min-width: 16rem;
-  max-width: 16rem;
-  z-index: 3;
-  background: var(--color-base-100);
-  overflow-wrap: anywhere;
-  border-right: 2px solid var(--color-base-300);
-}
-
-.item-grid thead tr > :nth-child(2) {
-  z-index: 4;
-  background: var(--color-base-200);
-}
-
-.item-grid tr > :nth-child(2) > :is(input, select, textarea) {
-  width: 100%;
-  min-width: 0;
-}
 </style>

@@ -3,13 +3,24 @@ import test from 'node:test';
 import fs from 'node:fs';
 import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc';
 import { AnnualprocurementplanItemSchema } from '../app/utils/AnnualprocurementplanItemSchema.js';
-import { gridDraftKey, newGridRow, gridPayload, loadGridDraft, saveGridDraft, uploadGridRows } from '../app/utils/planItemGrid.js';
+import { gridDraftKey, newGridRow, gridPayload, loadGridDraft, publicationQuarter, saveGridDraft, uploadGridRows } from '../app/utils/planItemGrid.js';
 
 function storage() {
   const values = new Map();
   return { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) };
 }
 const row = id => ({ ...newGridRow(`row-${id}`), description: 'Office laptop', unspsc_id: 9 });
+
+test('calculates quarter from the bid notice publication date', () => {
+  assert.equal(publicationQuarter('2027-01-15'), 'Q1');
+  assert.equal(publicationQuarter('2027-06-30'), 'Q2');
+  assert.equal(publicationQuarter('2027-07-01'), 'Q3');
+  assert.equal(publicationQuarter('2027-12-31'), 'Q4');
+  assert.equal(publicationQuarter(''), null);
+
+  const payload = gridPayload({ ...row(1), quarter: 'Q1', bid_notice_publication_date: '2027-10-02' });
+  assert.equal(payload.quarter, 'Q4');
+});
 
 test('editing the publication date sends inputs without stale calculated milestones', async () => {
   const fields = {
@@ -110,6 +121,9 @@ test('grid component compiles and adds local rows, selects UNSPSC, and restores 
   assert.match(componentSource, /v-if="showUnspscStep">UNSPSC \*<\/th>/);
   assert.match(componentSource, /v-model="row.minimum_service_delivery_standard_id"/);
   assert.match(componentSource, /v-model="row.comments"/);
+  assert.match(componentSource, /Quarter \(auto\)/);
+  assert.doesNotMatch(componentSource, /v-model="row.quarter"/);
+  assert.doesNotMatch(componentSource, /\.item-grid tr > :nth-child\(2\)/);
   assert.doesNotMatch(componentSource, /v-model="row.msds"/);
   assert.doesNotMatch(componentSource, /Add and complete the items you plan to procure/);
   assert.doesNotMatch(componentSource, /Add or import items, then complete their procurement details/);

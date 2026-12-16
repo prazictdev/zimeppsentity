@@ -18,11 +18,9 @@
     </label>
 
     <label class="fieldset">
-      <span class="fieldset-legend">Quarter</span>
-      <select v-model="form.quarter" class="select select-bordered w-full">
-        <option :value="null">—</option>
-        <option v-for="q in ['Q1', 'Q2', 'Q3', 'Q4']" :key="q" :value="q">{{ q }}</option>
-      </select>
+      <span class="fieldset-legend">Quarter <span class="text-xs text-base-content/50">(auto)</span></span>
+      <input :value="publicationQuarter(form.bid_notice_publication_date) || ''" readonly class="input input-bordered w-full bg-base-200" placeholder="Set publication date" />
+      <span class="label text-xs text-base-content/55">Calculated from the bid notice publication date.</span>
     </label>
 
     <label class="fieldset">
@@ -262,6 +260,8 @@
 </template>
 
 <script setup>
+import { publicationQuarter } from '../../utils/planItemGrid';
+
 const props = defineProps({
   modelValue: { type: Object, required: true },
   errors: { type: Object, required: true },
