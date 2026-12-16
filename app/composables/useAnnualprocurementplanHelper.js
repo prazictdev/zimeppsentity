@@ -66,6 +66,18 @@ export const useAnnualprocurementplanHelper = () => {
     }
   };
 
+  const exportPlan = async (planUuid) => {
+    try {
+      const data = await client(`${base}/${planUuid}/export`, {
+        method: 'GET',
+        responseType: 'blob',
+      });
+      return { data: ref(data), error: ref(null) };
+    } catch (err) {
+      return { data: ref(null), error: ref(err) };
+    }
+  };
+
   const getGroupedItems = async (planUuid, params = {}) => {
     try {
       const qs = new URLSearchParams();
@@ -1045,6 +1057,7 @@ export const useAnnualprocurementplanHelper = () => {
     createPlan,
     updatePlan,
     deletePlan,
+    exportPlan,
     getItems,
     getGroupedItems,
     getUnspscValidation,

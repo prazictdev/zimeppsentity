@@ -62,6 +62,16 @@
                     :total-items="totalItems"
                     :award-item-count="awardTypeItemCount"
                   />
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm gap-1.5"
+                    :disabled="exportingPlan"
+                    @click="downloadPlan"
+                  >
+                    <span v-if="exportingPlan" class="loading loading-spinner loading-xs" />
+                    <Icon v-else name="lucide:file-spreadsheet" class="h-4 w-4" />
+                    Export Excel
+                  </button>
                   <label class="input input-sm w-full sm:w-64">
                     <Icon name="lucide:search" class="h-4 w-4 text-base-content/40" />
                     <input v-model="itemsSearch" type="search" class="grow" placeholder="Search items" @input="onSearchInput" />
@@ -106,16 +116,24 @@
                 {{ (itemsSearch || activeFilterCount > 0) ? 'No items match the current search or filters.' : 'No items yet. Add an item to start building the plan.' }}
               </div>
               <div v-else class="overflow-x-auto">
-                <table class="table table-sm min-w-[1100px]">
+                <table class="table table-sm min-w-[3100px]">
                   <thead class="bg-base-200/70 text-base-content/65">
                     <tr>
                       <th class="min-w-80">Item</th>
+                      <th class="min-w-52">Classification</th>
                       <th class="min-w-64">Procurement</th>
-                      <th class="min-w-36">Planning</th>
+                      <th class="min-w-48">Funding &amp; unit</th>
+                      <th class="min-w-40">Planning</th>
                       <th class="text-right">Quantity</th>
                       <th class="text-right">Unit cost</th>
                       <th class="min-w-40 text-right">Budget</th>
                       <th class="min-w-52">Status and flags</th>
+                      <th class="min-w-48">EOI window</th>
+                      <th class="min-w-52">Bid window</th>
+                      <th class="min-w-48">Evaluation &amp; SPOC</th>
+                      <th class="min-w-56">Award to contract</th>
+                      <th class="min-w-52">Delivery</th>
+                      <th class="min-w-44">Cycle time</th>
                       <th class="w-36 min-w-36 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -406,9 +424,38 @@ const props = defineProps({
 
 const store = useAnnualprocurementplanStore();
 const { currentPlan: plan } = storeToRefs(store);
+const { exportPlan } = useAnnualprocurementplanHelper();
+const toast = useToast();
 
 const activeTab = ref('items');
 const completionRef = ref(null);
+const exportingPlan = ref(false);
+
+const downloadPlan = async () => {
+  if (exportingPlan.value) return;
+  exportingPlan.value = true;
+  const result = await exportPlan(props.planUuid);
+  exportingPlan.value = false;
+
+  if (result.error.value || !result.data.value) {
+    toast.error({
+      title: 'Export failed',
+      message: result.error.value?.data?.message || result.error.value?.message || 'The plan workbook could not be generated.',
+      position: 'topRight',
+      layout: 2,
+    });
+    return;
+  }
+
+  const url = URL.createObjectURL(result.data.value);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `annual_procurement_plan_${plan.value?.year || 'export'}.xlsx`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+};
 
 const isDraft = computed(() => store.isDraft(plan.value));
 const showPreparationSteps = computed(() => !!plan.value?.status && !['AUTHORIZED', 'ACTIVE', 'ARCHIVED'].includes(plan.value.status));

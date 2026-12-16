@@ -16,8 +16,16 @@
       </div>
     </td>
     <td>
+      <div class="font-mono text-xs font-semibold">Multiple</div>
+      <div class="mt-1 text-xs text-base-content/55">See source items</div>
+    </td>
+    <td>
       <div class="font-medium">{{ groupLabel }}</div>
       <div class="mt-1 text-xs text-base-content/55">{{ methodLabel }}</div>
+    </td>
+    <td>
+      <div class="font-medium">{{ fundingLabel }}</div>
+      <div class="mt-1 text-xs text-base-content/55">{{ unitLabel }}</div>
     </td>
     <td>
       <div class="flex flex-wrap items-center gap-2">
@@ -37,6 +45,12 @@
         <span v-if="containsExemption" class="badge badge-outline badge-xs">Includes exemption</span>
       </div>
     </td>
+    <td v-for="column in scheduleColumns" :key="column" class="text-xs text-base-content/50">
+      See source items
+    </td>
+    <td>
+      <span class="badge badge-ghost badge-xs">Mixed schedules</span>
+    </td>
     <td class="w-36 min-w-36 text-right">
       <button
         type="button"
@@ -51,7 +65,7 @@
   </tr>
 
   <tr v-if="expanded" class="bg-base-200/35">
-    <td colspan="8" class="p-0">
+    <td colspan="16" class="p-0">
       <section class="mx-3 my-3 overflow-hidden rounded-box border border-success/25 bg-base-100" :aria-label="`Items consolidated under ${group.reference_no}`">
         <header class="flex flex-wrap items-center justify-between gap-2 border-b border-base-200 bg-success/5 px-4 py-3">
           <div>
@@ -80,6 +94,14 @@
               <div class="text-xs text-base-content/50">Item total</div>
               <div class="font-mono text-sm font-semibold tabular-nums">{{ formatAmount(item.total_cost) }}</div>
             </div>
+            <div class="min-w-44 text-right text-xs">
+              <div class="text-base-content/50">Bid window</div>
+              <div>{{ formatDate(item.bid_notice_publication_date) }} → {{ formatDate(item.bid_closing_date) }}</div>
+            </div>
+            <div class="min-w-28 text-right text-xs">
+              <div class="text-base-content/50">Cycle</div>
+              <div>{{ formatDays(item.schedule_requirements?.cycle_days?.planned ?? item.cycle_days) }}</div>
+            </div>
             <span v-if="item.exemption_request_item_id != null" class="badge badge-outline badge-xs">Exemption</span>
             <AnnualprocurementplansItemView :item="item" :plan-uuid="planUuid" :can-edit-schedule="canEditSchedule" label="View details" />
           </li>
@@ -107,12 +129,18 @@ const uniqueValue = (selector, fallback) => {
 
 const groupLabel = computed(() => uniqueValue(item => item.procurementgroup?.name, 'No procurement group'));
 const methodLabel = computed(() => uniqueValue(item => item.procurementmethod?.name, 'No procurement method'));
+const fundingLabel = computed(() => uniqueValue(item => item.sourceoffunds?.name, 'No source of funds'));
+const unitLabel = computed(() => uniqueValue(item => item.unitofmeasure?.name, 'No unit'));
 const containsExemption = computed(() => children.value.some(item => item.exemption_request_item_id != null));
 const awardLabel = computed(() => props.group.award_type === 'FRAMEWORK' ? 'Framework' : 'Award');
+const scheduleColumns = ['eoi', 'bid', 'evaluation', 'contract', 'delivery'];
 
 const formatAmount = (value) => {
   const number = Number(value);
   if (!Number.isFinite(number)) return '—';
   return number.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
+
+const formatDate = value => value ? String(value).slice(0, 10) : '—';
+const formatDays = value => value == null ? '—' : `${value} day${Number(value) === 1 ? '' : 's'}`;
 </script>
