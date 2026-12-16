@@ -2,7 +2,7 @@
   <div class="mt-3 space-y-4">
     <AnnualprocurementplansReturnAlert :transitions="store.transitions" />
     <header class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
-      <div class="flex min-w-max items-center border-l-4 border-primary">
+      <div class="flex w-max min-w-full items-center border-l-4 border-primary">
         <div class="flex shrink-0 items-center gap-3 px-4 py-3">
           <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon name="lucide:clipboard-list" class="h-4 w-4" /></span>
           <h1 class="text-lg font-bold tracking-tight">{{ plan?.year ?? '…' }}</h1>
@@ -27,7 +27,7 @@
           </div>
         </dl>
 
-        <div class="flex shrink-0 items-center gap-2 border-l border-base-200 px-4 py-2">
+        <div class="ml-auto flex shrink-0 items-center gap-2 border-l border-base-200 px-4 py-2">
           <AnnualprocurementplansAnalyzePlan v-if="showPreparationSteps && totalItems > 0" :plan-uuid="planUuid" :can-edit="canEditPlan" />
           <AnnualprocurementplansWorkflowActions :plan-uuid="planUuid" />
         </div>
