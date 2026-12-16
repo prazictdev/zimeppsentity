@@ -9,8 +9,8 @@ export function publicationQuarter(publicationDate) {
 export function eoiMinimumDays() {
   return 15;
 }
-export function eoiClosingDate(publicationDate, publicHolidays = []) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(publicationDate || ''));
+export function addWorkingDays(startDate, days, publicHolidays = []) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(startDate || ''));
   if (!match) return null;
   const date = new Date(`${match[1]}-${match[2]}-${match[3]}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return null;
@@ -22,7 +22,7 @@ export function eoiClosingDate(publicationDate, publicHolidays = []) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(holidayDate)) continue;
     (holiday?.is_recurring ? recurringHolidays : exactHolidays).add(holiday?.is_recurring ? holidayDate.slice(5) : holidayDate);
   }
-  let remaining = eoiMinimumDays();
+  let remaining = Math.max(0, Number(days) || 0);
   while (remaining > 0) {
     date.setUTCDate(date.getUTCDate() + 1);
     const day = date.getUTCDay();
@@ -30,6 +30,13 @@ export function eoiClosingDate(publicationDate, publicHolidays = []) {
     if (day !== 0 && day !== 6 && !exactHolidays.has(dateKey) && !recurringHolidays.has(dateKey.slice(5))) remaining--;
   }
   return date.toISOString().slice(0, 10);
+}
+export function eoiClosingDate(publicationDate, publicHolidays = []) {
+  return addWorkingDays(publicationDate, eoiMinimumDays(), publicHolidays);
+}
+export function bidNoticeMinimumDate(eoiClosing, spoc = false, publicHolidays = []) {
+  if (!eoiClosing) return null;
+  return spoc ? addWorkingDays(eoiClosing, 10, publicHolidays) : String(eoiClosing).slice(0, 10);
 }
 export function dateAfter(date) {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(date || ''));

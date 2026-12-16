@@ -3,7 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc';
 import { AnnualprocurementplanItemSchema } from '../app/utils/AnnualprocurementplanItemSchema.js';
-import { dateAfter, eoiClosingDate, gridDraftKey, newGridRow, gridPayload, loadGridDraft, publicationQuarter, saveGridDraft, uploadGridRows } from '../app/utils/planItemGrid.js';
+import { bidNoticeMinimumDate, dateAfter, eoiClosingDate, gridDraftKey, newGridRow, gridPayload, loadGridDraft, publicationQuarter, saveGridDraft, uploadGridRows } from '../app/utils/planItemGrid.js';
 
 function storage() {
   const values = new Map();
@@ -26,6 +26,8 @@ test('calculates EOI closing and requires the bid notice to follow it', () => {
   assert.equal(eoiClosingDate('2027-01-01'), '2027-01-22');
   assert.equal(eoiClosingDate('2027-01-01', [{ holiday_date: '2027-01-11', is_recurring: false, status: 'ACTIVE' }]), '2027-01-25');
   assert.equal(dateAfter('2027-01-22'), '2027-01-23');
+  assert.equal(bidNoticeMinimumDate('2027-01-22', false), '2027-01-22');
+  assert.equal(bidNoticeMinimumDate('2027-01-22', true), '2027-02-05');
   assert.equal(eoiClosingDate('', 'DOMESTIC'), null);
 
   const payload = gridPayload({ ...row(1), eoi: true, competition_scope: 'INTERNATIONAL', eoi_publication_date: '2027-02-01', eoi_closing_date: '2027-02-02' });
@@ -33,7 +35,11 @@ test('calculates EOI closing and requires the bid notice to follow it', () => {
 
   const formSource = fs.readFileSync(new URL('../app/components/annualprocurementplans/itemForm.vue', import.meta.url), 'utf8');
   const viewSource = fs.readFileSync(new URL('../app/components/annualprocurementplans/itemView.vue', import.meta.url), 'utf8');
+  const gridSource = fs.readFileSync(new URL('../app/components/annualprocurementplans/itemAdd.vue', import.meta.url), 'utf8');
   assert.match(formSource, /EOI Closing Date <span[^>]*>\(auto\)<\/span>/);
+  assert.doesNotMatch(formSource, /15 working days after EOI publication/);
+  assert.doesNotMatch(gridSource, /working days \(auto\)/);
+  assert.match(gridSource, /bidNoticeMinimumDate\(row\.eoi_closing_date, row\.spoc, publicHolidays\)/);
   assert.doesNotMatch(formSource, /v-model="form\.eoi_closing_date"/);
   assert.doesNotMatch(viewSource, /endEditor: \{ field: 'eoi_closing_date'/);
 });

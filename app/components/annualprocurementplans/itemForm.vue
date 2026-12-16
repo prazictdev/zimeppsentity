@@ -194,13 +194,12 @@
     <label class="fieldset" v-if="form.eoi">
       <span class="fieldset-legend">EOI Closing Date <span class="text-xs text-base-content/50">(auto)</span></span>
       <input type="date" :value="calculatedEoiClosingDate || ''" readonly class="input input-bordered w-full bg-base-200" />
-      <span class="label text-xs text-base-content/55">{{ eoiMinimumDays() }} working days after EOI publication.</span>
     </label>
 
     <label class="fieldset">
       <span class="fieldset-legend">Bid Notice Publication Date</span>
       <input type="date" v-model="form.bid_notice_publication_date" :min="form.eoi ? minimumBidPublicationDate : undefined" class="input input-bordered w-full" />
-      <span v-if="form.eoi" class="label text-xs text-base-content/55">Must be after the calculated EOI closing date.</span>
+      <span v-if="form.eoi && form.spoc" class="label text-xs text-base-content/55">Must be at least 10 working days after EOI closing.</span>
     </label>
 
     <label class="fieldset">
@@ -262,7 +261,7 @@
 </template>
 
 <script setup>
-import { dateAfter, eoiClosingDate, eoiMinimumDays, publicationQuarter } from '../../utils/planItemGrid';
+import { bidNoticeMinimumDate, eoiClosingDate, publicationQuarter } from '../../utils/planItemGrid';
 
 const props = defineProps({
   modelValue: { type: Object, required: true },
@@ -291,7 +290,7 @@ const totalCost = computed(() => {
   return (q * u).toFixed(2);
 });
 const calculatedEoiClosingDate = computed(() => form.value.eoi ? eoiClosingDate(form.value.eoi_publication_date, publicHolidays.value) : null);
-const minimumBidPublicationDate = computed(() => dateAfter(calculatedEoiClosingDate.value));
+const minimumBidPublicationDate = computed(() => bidNoticeMinimumDate(calculatedEoiClosingDate.value, form.value.spoc, publicHolidays.value));
 
 const itemApplicability = computed(() => {
   const methodCode = String(props.procurementmethods.find(item => Number(item.id) === Number(form.value.procurementmethod_id))?.code || '').trim().toUpperCase();

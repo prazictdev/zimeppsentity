@@ -96,8 +96,7 @@
                 <td v-for="column in displayedDateColumns" :key="column.key" class="min-w-44">
                   <template v-if="!column.eoiOnly || row.eoi">
                     <input v-if="column.auto" :value="row[column.key]" type="date" readonly :aria-label="column.label" class="input input-sm w-44 bg-base-200" />
-                    <input v-else v-model="row[column.key]" type="date" :min="column.key === 'bid_notice_publication_date' && row.eoi ? dateAfter(row.eoi_closing_date) : undefined" :disabled="row._sent" :aria-label="column.label" class="input input-sm w-44" />
-                    <span v-if="column.auto" class="mt-1 block text-xs text-base-content/55">{{ eoiMinimumDays() }} working days (auto)</span>
+                    <input v-else v-model="row[column.key]" type="date" :min="column.key === 'bid_notice_publication_date' && row.eoi ? bidNoticeMinimumDate(row.eoi_closing_date, row.spoc, publicHolidays) : undefined" :disabled="row._sent" :aria-label="column.label" class="input input-sm w-44" />
                   </template>
                 </td>
                 <td><select v-model="row.minimum_service_delivery_standard_id" class="select select-sm w-72" :disabled="row._sent" aria-label="Minimum service delivery standard"><option :value="null">Not applicable</option><option v-for="standard in serviceDeliveryStandards" :key="standard.id" :value="standard.id">{{ standard.name }}</option></select></td>
@@ -161,7 +160,7 @@
 </template>
 
 <script setup>
-import { dateAfter, eoiClosingDate, eoiMinimumDays, exemptionGridDraftKey, exemptionGridPayload, gridDraftKey, supplementGridDraftKey, newExemptionGridRow, newGridRow, loadGridDraft, publicationQuarter, saveGridDraft, uploadGridRows } from '../../utils/planItemGrid';
+import { bidNoticeMinimumDate, eoiClosingDate, exemptionGridDraftKey, exemptionGridPayload, gridDraftKey, supplementGridDraftKey, newExemptionGridRow, newGridRow, loadGridDraft, publicationQuarter, saveGridDraft, uploadGridRows } from '../../utils/planItemGrid';
 const props = defineProps({
   planUuid: { type: String, required: true },
   exemptionUuid: { type: String, default: null },
@@ -193,7 +192,8 @@ const unclassifiedRows = computed(() => rows.value.filter(row => !row.unspsc_id)
 const matchedRows = computed(() => rows.value.length - unclassifiedRows.value);
 const detailIncompleteRows = computed(() => rows.value.filter(row => {
   const hasPricing = [row.quantity, row.unit_cost].every(value => value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0);
-  const invalidEoiSchedule = row.eoi && (!row.eoi_publication_date || !row.eoi_closing_date || !row.bid_notice_publication_date || row.bid_notice_publication_date <= row.eoi_closing_date);
+  const minimumBidNotice = bidNoticeMinimumDate(row.eoi_closing_date, row.spoc, publicHolidays.value);
+  const invalidEoiSchedule = row.eoi && (!row.eoi_publication_date || !row.eoi_closing_date || !row.bid_notice_publication_date || row.bid_notice_publication_date < minimumBidNotice);
   const hasDeliveryTime = row.lead_time_days !== '' && row.lead_time_days !== null
     && Number.isInteger(Number(row.lead_time_days)) && Number(row.lead_time_days) >= 0;
   return !row.description?.trim() || !row.competition_scope || !hasDeliveryTime || !hasPricing || invalidEoiSchedule || invalidFrameworkAward(row) || (exemptionMode.value && Boolean(groundsValidationError(row)));
@@ -445,8 +445,10 @@ async function upload() {
     else if (row.lead_time_days === '' || row.lead_time_days === null || !Number.isInteger(Number(row.lead_time_days)) || Number(row.lead_time_days) < 0) rowErrors.value[row.uuid] = 'Enter the expected delivery / completion time as a whole number of days.';
     else if (![row.quantity, row.unit_cost].every(value => value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0)) rowErrors.value[row.uuid] = 'Quantity and unit cost must be zero or greater.';
     else if (row.eoi && !row.eoi_publication_date) rowErrors.value[row.uuid] = 'Enter the EOI publication date; the closing date is calculated automatically.';
-    else if (row.eoi && !row.bid_notice_publication_date) rowErrors.value[row.uuid] = 'Enter the bid notice publication date after the calculated EOI closing date.';
-    else if (row.eoi && row.bid_notice_publication_date <= row.eoi_closing_date) rowErrors.value[row.uuid] = `Bid notice publication must be after the EOI closing date (${row.eoi_closing_date}).`;
+    else if (row.eoi && !row.bid_notice_publication_date) rowErrors.value[row.uuid] = 'Enter the bid notice publication date.';
+    else if (row.eoi && row.bid_notice_publication_date < bidNoticeMinimumDate(row.eoi_closing_date, row.spoc, publicHolidays.value)) rowErrors.value[row.uuid] = row.spoc
+      ? `Bid notice publication must be at least 10 working days after the EOI closing date (${row.eoi_closing_date}).`
+      : `Bid notice publication cannot be before the EOI closing date (${row.eoi_closing_date}).`;
     else if (exemptionMode.value && groundsValidationError(row)) rowErrors.value[row.uuid] = groundsValidationError(row);
   }
   if (Object.keys(rowErrors.value).length) { rowFilter.value = 'all'; page.value = Math.floor(rows.value.findIndex(row => rowErrors.value[row.uuid]) / 25) + 1; errorMessage.value = 'Correct the highlighted rows before uploading.'; return; }
