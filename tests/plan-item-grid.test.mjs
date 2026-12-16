@@ -3,7 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc';
 import { AnnualprocurementplanItemSchema } from '../app/utils/AnnualprocurementplanItemSchema.js';
-import { gridDraftKey, newGridRow, gridPayload, loadGridDraft, publicationQuarter, saveGridDraft, uploadGridRows } from '../app/utils/planItemGrid.js';
+import { dateAfter, eoiClosingDate, gridDraftKey, newGridRow, gridPayload, loadGridDraft, publicationQuarter, saveGridDraft, uploadGridRows } from '../app/utils/planItemGrid.js';
 
 function storage() {
   const values = new Map();
@@ -20,6 +20,22 @@ test('calculates quarter from the bid notice publication date', () => {
 
   const payload = gridPayload({ ...row(1), quarter: 'Q1', bid_notice_publication_date: '2027-10-02' });
   assert.equal(payload.quarter, 'Q4');
+});
+
+test('calculates EOI closing and requires the bid notice to follow it', () => {
+  assert.equal(eoiClosingDate('2027-01-01'), '2027-01-22');
+  assert.equal(eoiClosingDate('2027-01-01', [{ holiday_date: '2027-01-11', is_recurring: false, status: 'ACTIVE' }]), '2027-01-25');
+  assert.equal(dateAfter('2027-01-22'), '2027-01-23');
+  assert.equal(eoiClosingDate('', 'DOMESTIC'), null);
+
+  const payload = gridPayload({ ...row(1), eoi: true, competition_scope: 'INTERNATIONAL', eoi_publication_date: '2027-02-01', eoi_closing_date: '2027-02-02' });
+  assert.equal(payload.eoi_closing_date, '2027-02-22');
+
+  const formSource = fs.readFileSync(new URL('../app/components/annualprocurementplans/itemForm.vue', import.meta.url), 'utf8');
+  const viewSource = fs.readFileSync(new URL('../app/components/annualprocurementplans/itemView.vue', import.meta.url), 'utf8');
+  assert.match(formSource, /EOI Closing Date <span[^>]*>\(auto\)<\/span>/);
+  assert.doesNotMatch(formSource, /v-model="form\.eoi_closing_date"/);
+  assert.doesNotMatch(viewSource, /endEditor: \{ field: 'eoi_closing_date'/);
 });
 
 test('editing the publication date sends inputs without stale calculated milestones', async () => {
@@ -202,13 +218,15 @@ test('grid component compiles and adds local rows, selects UNSPSC, and restores 
   eoiRow.quantity = 1;
   eoiRow.unit_cost = 50000;
   eoiRow.eoi_publication_date = '';
-  eoiRow.eoi_closing_date = '';
+  eoiRow.bid_notice_publication_date = '';
   vm.reconcilePlanningApplicability(eoiRow);
   assert.equal(eoiRow.eoi, true);
   assert.ok(vm.detailIncompleteRows.value > 0);
   assert.equal(vm.workflowStep.value, 1);
   eoiRow.eoi_publication_date = '2027-01-01';
-  eoiRow.eoi_closing_date = '2027-01-15';
+  vm.reconcilePlanningApplicability(eoiRow);
+  assert.equal(eoiRow.eoi_closing_date, '2027-01-22');
+  eoiRow.bid_notice_publication_date = '2027-01-23';
   assert.equal(vm.detailIncompleteRows.value, 0);
   module.session.value = { data: { user: { id: 4 } } };
   await vm.initializeDraft(); assert.equal(vm.rows.value.length, 0);

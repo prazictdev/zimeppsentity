@@ -12,6 +12,44 @@
 
     <template v-else>
       <AnnualprocurementplansReturnAlert :transitions="planTransitions" :plan-uuid="plan?.uuid" />
+      <section v-if="evaluationWarnings.length" class="rounded-2xl border-2 border-red-600 bg-red-50 p-4 text-red-950 shadow-sm" aria-labelledby="evaluation-deadline-heading">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
+          <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-700 text-white">
+            <Icon name="lucide:timer-off" class="h-6 w-6" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <h2 id="evaluation-deadline-heading" class="text-lg font-bold">Evaluation deadline action required</h2>
+            <p class="mt-1 text-sm text-red-800">Complete these evaluations within the statutory window or send a justified extension request to PRAZ.</p>
+            <div class="mt-3 grid gap-2 xl:grid-cols-2">
+              <article v-for="tender in evaluationWarnings" :key="tender.uuid" class="rounded-xl border border-red-300 bg-white p-3">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <p class="truncate font-semibold">{{ tender.title }}</p>
+                    <p class="mt-0.5 text-xs text-red-700">{{ tender.tendernumber || 'Tender' }} · Deadline {{ formatDate(tender.deadline) }}</p>
+                  </div>
+                  <span class="badge border-0 bg-red-700 text-white">
+                    {{ tender.is_overdue ? `${Math.abs(tender.days_remaining)} days overdue` : `${tender.days_remaining} days left` }}
+                  </span>
+                </div>
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <p v-if="tender.latest_request?.status === 'PENDING'" class="text-xs font-medium text-amber-700">PRAZ decision pending</p>
+                  <p v-else-if="tender.approved_extension_days" class="text-xs text-red-700">Includes {{ tender.approved_extension_days }} approved extension days</p>
+                  <span v-else />
+                  <button
+                    v-if="can('can.review.petenders')"
+                    type="button"
+                    class="btn btn-sm border-red-700 bg-red-700 text-white hover:border-red-800 hover:bg-red-800"
+                    :disabled="!tender.can_apply"
+                    @click="openExtensionRequest(tender)"
+                  >
+                    {{ tender.can_apply ? 'Request extension' : 'Request pending' }}
+                  </button>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
       <section v-if="bidBondWarnings.length" class="rounded-2xl border-2 border-red-500 bg-red-50 p-4 text-red-950 shadow-sm">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start">
           <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white shadow-sm">
@@ -165,6 +203,34 @@
         </aside>
       </section>
     </template>
+
+    <dialog ref="extensionDialog" class="modal">
+      <div class="modal-box max-w-xl">
+        <form method="dialog"><button class="btn btn-sm btn-circle btn-ghost absolute right-3 top-3" aria-label="Close">✕</button></form>
+        <h2 class="text-xl font-bold">Request evaluation extension</h2>
+        <p class="mt-1 text-sm text-base-content/60">{{ selectedEvaluation?.title }}</p>
+        <div v-if="extensionError" class="alert alert-error mt-4 text-sm"><Icon name="lucide:circle-alert" class="h-4 w-4" />{{ extensionError }}</div>
+        <form class="mt-5 space-y-4" @submit.prevent="submitExtensionRequest">
+          <label class="form-control w-full">
+            <span class="label-text mb-1 font-medium">Days requested</span>
+            <input v-model.number="extensionForm.requested_days" type="number" min="1" max="90" required class="input input-bordered w-full" />
+          </label>
+          <label class="form-control w-full">
+            <span class="label-text mb-1 font-medium">Justification</span>
+            <textarea v-model.trim="extensionForm.justification" required minlength="20" maxlength="5000" rows="5" class="textarea textarea-bordered w-full" placeholder="Explain why the evaluation cannot be completed by the current deadline." />
+            <span class="mt-1 text-xs text-base-content/50">Minimum 20 characters. This statement is sent to PRAZ.</span>
+          </label>
+          <div class="modal-action">
+            <button type="button" class="btn btn-ghost" :disabled="submittingExtension" @click="extensionDialog?.close()">Cancel</button>
+            <button type="submit" class="btn btn-error text-white" :disabled="submittingExtension || extensionForm.justification.length < 20">
+              <span v-if="submittingExtension" class="loading loading-spinner loading-sm" />
+              Send to PRAZ
+            </button>
+          </div>
+        </form>
+      </div>
+      <form method="dialog" class="modal-backdrop"><button>Close</button></form>
+    </dialog>
   </div>
 </template>
 
@@ -175,6 +241,7 @@ useHead({ title: 'Dashboard' })
 const { getCompanyPlan } = useDashboardHelper()
 const { getTransitions } = useAnnualprocurementplanHelper()
 const { list: listBidBonds } = useBidBondManagement()
+const { requestExtension } = useEvaluationExtensionHelper()
 const { can } = useCheckPermission()
 
 const loading = ref(true)
@@ -191,6 +258,12 @@ const methodBreakdown = ref([])
 const upcomingDeadlines = ref([])
 const recentTenders = ref([])
 const bidBondTenders = ref([])
+const evaluationWarnings = ref([])
+const extensionDialog = ref(null)
+const selectedEvaluation = ref(null)
+const submittingExtension = ref(false)
+const extensionError = ref('')
+const extensionForm = reactive({ requested_days: 1, justification: '' })
 
 const planClassName = computed(() => plan.value?.procurementclass?.name ?? null)
 const planApproved = computed(() => ['ACTIVE', 'AUTHORIZED'].includes(String(plan.value?.status ?? '')))
@@ -249,6 +322,28 @@ function statusBadgeClass(status) {
   return 'badge-neutral'
 }
 
+function openExtensionRequest(tender) {
+  selectedEvaluation.value = tender
+  extensionForm.requested_days = 1
+  extensionForm.justification = ''
+  extensionError.value = ''
+  extensionDialog.value?.showModal()
+}
+
+async function submitExtensionRequest() {
+  if (!selectedEvaluation.value) return
+  submittingExtension.value = true
+  extensionError.value = ''
+  const result = await requestExtension(selectedEvaluation.value.uuid, { ...extensionForm })
+  submittingExtension.value = false
+  if (!result.ok) {
+    extensionError.value = result.error?.data?.message || result.error?.response?._data?.message || 'Unable to send the extension request.'
+    return
+  }
+  extensionDialog.value?.close()
+  await loadDashboard()
+}
+
 async function loadDashboard() {
   loading.value = true
   errorMessage.value = ''
@@ -280,6 +375,7 @@ async function loadDashboard() {
   methodBreakdown.value = payload.method_breakdown ?? []
   upcomingDeadlines.value = payload.upcoming_deadlines ?? []
   recentTenders.value = payload.recent_tenders ?? []
+  evaluationWarnings.value = payload.evaluation_deadline_warnings ?? []
   planChecked.value = true
   loading.value = false
 }

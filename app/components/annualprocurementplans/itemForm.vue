@@ -192,13 +192,15 @@
     </label>
 
     <label class="fieldset" v-if="form.eoi">
-      <span class="fieldset-legend">EOI Closing Date</span>
-      <input type="date" v-model="form.eoi_closing_date" class="input input-bordered w-full" />
+      <span class="fieldset-legend">EOI Closing Date <span class="text-xs text-base-content/50">(auto)</span></span>
+      <input type="date" :value="calculatedEoiClosingDate || ''" readonly class="input input-bordered w-full bg-base-200" />
+      <span class="label text-xs text-base-content/55">{{ eoiMinimumDays() }} working days after EOI publication.</span>
     </label>
 
     <label class="fieldset">
       <span class="fieldset-legend">Bid Notice Publication Date</span>
-      <input type="date" v-model="form.bid_notice_publication_date" class="input input-bordered w-full" />
+      <input type="date" v-model="form.bid_notice_publication_date" :min="form.eoi ? minimumBidPublicationDate : undefined" class="input input-bordered w-full" />
+      <span v-if="form.eoi" class="label text-xs text-base-content/55">Must be after the calculated EOI closing date.</span>
     </label>
 
     <label class="fieldset">
@@ -260,7 +262,7 @@
 </template>
 
 <script setup>
-import { publicationQuarter } from '../../utils/planItemGrid';
+import { dateAfter, eoiClosingDate, eoiMinimumDays, publicationQuarter } from '../../utils/planItemGrid';
 
 const props = defineProps({
   modelValue: { type: Object, required: true },
@@ -274,6 +276,8 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['update:modelValue']);
+const client = usePeClient();
+const publicHolidays = ref([]);
 
 const form = computed({
   get: () => props.modelValue,
@@ -286,6 +290,8 @@ const totalCost = computed(() => {
   if (!Number.isFinite(q) || !Number.isFinite(u)) return 0;
   return (q * u).toFixed(2);
 });
+const calculatedEoiClosingDate = computed(() => form.value.eoi ? eoiClosingDate(form.value.eoi_publication_date, publicHolidays.value) : null);
+const minimumBidPublicationDate = computed(() => dateAfter(calculatedEoiClosingDate.value));
 
 const itemApplicability = computed(() => {
   const methodCode = String(props.procurementmethods.find(item => Number(item.id) === Number(form.value.procurementmethod_id))?.code || '').trim().toUpperCase();
@@ -312,9 +318,23 @@ watch(itemApplicability, applicability => {
   }
 }, { immediate: true });
 
+watch([() => form.value.eoi, () => form.value.eoi_publication_date, () => form.value.competition_scope], () => {
+  form.value.eoi_closing_date = calculatedEoiClosingDate.value;
+}, { immediate: true });
+
 watch(() => form.value.award_type, awardType => {
   if (awardType === 'FRAMEWORK') form.value.spoc = true;
 }, { immediate: true });
+
+onMounted(async () => {
+  try {
+    const response = await client('/api/v1/public-holidays/list');
+    const holidays = response?.data ?? response;
+    publicHolidays.value = Array.isArray(holidays) ? holidays : [];
+  } catch {
+    publicHolidays.value = [];
+  }
+});
 
 const dateOnly = value => value ? String(value).slice(0, 10) : '';
 const calculatedDeliveryDate = computed(() => {

@@ -327,7 +327,6 @@ const scheduleRows = computed(() => {
       start: item.eoi_publication_date,
       end: item.eoi_closing_date,
       startEditor: { field: 'eoi_publication_date', label: 'EOI publication date' },
-      endEditor: { field: 'eoi_closing_date', label: 'EOI closing date' },
       days: calendarDaysBetween(item.eoi_publication_date, item.eoi_closing_date),
     }] : []),
     {

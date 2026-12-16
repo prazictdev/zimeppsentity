@@ -6,6 +6,39 @@ export function publicationQuarter(publicationDate) {
   const month = Number(match?.[2]);
   return month >= 1 && month <= 12 ? `Q${Math.ceil(month / 3)}` : null;
 }
+export function eoiMinimumDays() {
+  return 15;
+}
+export function eoiClosingDate(publicationDate, publicHolidays = []) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(publicationDate || ''));
+  if (!match) return null;
+  const date = new Date(`${match[1]}-${match[2]}-${match[3]}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return null;
+  const exactHolidays = new Set();
+  const recurringHolidays = new Set();
+  for (const holiday of Array.isArray(publicHolidays) ? publicHolidays : []) {
+    if (String(holiday?.status || 'ACTIVE').toUpperCase() !== 'ACTIVE') continue;
+    const holidayDate = String(holiday?.holiday_date || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(holidayDate)) continue;
+    (holiday?.is_recurring ? recurringHolidays : exactHolidays).add(holiday?.is_recurring ? holidayDate.slice(5) : holidayDate);
+  }
+  let remaining = eoiMinimumDays();
+  while (remaining > 0) {
+    date.setUTCDate(date.getUTCDate() + 1);
+    const day = date.getUTCDay();
+    const dateKey = date.toISOString().slice(0, 10);
+    if (day !== 0 && day !== 6 && !exactHolidays.has(dateKey) && !recurringHolidays.has(dateKey.slice(5))) remaining--;
+  }
+  return date.toISOString().slice(0, 10);
+}
+export function dateAfter(date) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(date || ''));
+  if (!match) return null;
+  const next = new Date(`${match[1]}-${match[2]}-${match[3]}T00:00:00Z`);
+  if (Number.isNaN(next.getTime())) return null;
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
 export function newGridRow(uuid) {
   return {
     uuid, reference_no: '', description: '', unspsc_id: null, unspsc_label: '',
@@ -22,6 +55,7 @@ export function gridPayload(row) {
     ...Object.fromEntries(Object.keys(newGridRow(row.uuid)).filter(key => key !== 'unspsc_label')
       .map(key => [key, row[key] === '' && key !== 'description' ? null : row[key]])),
     quarter: publicationQuarter(row.bid_notice_publication_date),
+    eoi_closing_date: row.eoi ? eoiClosingDate(row.eoi_publication_date) : null,
   };
 }
 export function newExemptionGridRow(uuid) {

@@ -93,7 +93,13 @@
                 <td v-if="showPrequalificationColumn" class="min-w-32 text-center"><input v-if="planningApplicability(row).prequalificationAllowed" v-model="row.pre_qualification" type="checkbox" class="checkbox checkbox-sm" :disabled="row._sent" aria-label="Pre-qualification" /></td>
                 <td v-if="showEoiColumns" class="min-w-24 text-center"><span v-if="planningApplicability(row).eoiRequired" class="badge badge-success badge-soft badge-sm">Required</span></td>
                 <td v-for="column in flagColumns" :key="column.key" class="text-center"><input v-model="row[column.key]" type="checkbox" class="checkbox checkbox-sm" :disabled="row._sent" :aria-label="column.label" /></td>
-                <td v-for="column in displayedDateColumns" :key="column.key" class="min-w-44"><input v-if="!column.eoiOnly || row.eoi" v-model="row[column.key]" type="date" :disabled="row._sent" :aria-label="column.label" class="input input-sm w-44" /></td>
+                <td v-for="column in displayedDateColumns" :key="column.key" class="min-w-44">
+                  <template v-if="!column.eoiOnly || row.eoi">
+                    <input v-if="column.auto" :value="row[column.key]" type="date" readonly :aria-label="column.label" class="input input-sm w-44 bg-base-200" />
+                    <input v-else v-model="row[column.key]" type="date" :min="column.key === 'bid_notice_publication_date' && row.eoi ? dateAfter(row.eoi_closing_date) : undefined" :disabled="row._sent" :aria-label="column.label" class="input input-sm w-44" />
+                    <span v-if="column.auto" class="mt-1 block text-xs text-base-content/55">{{ eoiMinimumDays() }} working days (auto)</span>
+                  </template>
+                </td>
                 <td><select v-model="row.minimum_service_delivery_standard_id" class="select select-sm w-72" :disabled="row._sent" aria-label="Minimum service delivery standard"><option :value="null">Not applicable</option><option v-for="standard in serviceDeliveryStandards" :key="standard.id" :value="standard.id">{{ standard.name }}</option></select></td>
                 <td class="text-center"><ProcurementItemsCommentButton v-model="row.comments" :item-title="row.description" /></td>
               </tr>
@@ -155,7 +161,7 @@
 </template>
 
 <script setup>
-import { exemptionGridDraftKey, exemptionGridPayload, gridDraftKey, supplementGridDraftKey, newExemptionGridRow, newGridRow, loadGridDraft, publicationQuarter, saveGridDraft, uploadGridRows } from '../../utils/planItemGrid';
+import { dateAfter, eoiClosingDate, eoiMinimumDays, exemptionGridDraftKey, exemptionGridPayload, gridDraftKey, supplementGridDraftKey, newExemptionGridRow, newGridRow, loadGridDraft, publicationQuarter, saveGridDraft, uploadGridRows } from '../../utils/planItemGrid';
 const props = defineProps({
   planUuid: { type: String, required: true },
   exemptionUuid: { type: String, default: null },
@@ -174,6 +180,7 @@ const uploadNote = computed(() => supplementMode.value
 const currentUserId = computed(() => identity.value?.data?.user?.id ?? identity.value?.user?.id ?? identity.value?.id ?? null);
 const searchDialog = ref(null), deleteAllDialog = ref(null), addItemsDialog = ref(null), uploadDialog = ref(null), fullscreenDialog = ref(null), fullscreenGridHost = ref(null), fullscreenOpen = ref(false), rows = ref([]), rowCount = ref(10), page = ref(1), rowFilter = ref('all');
 const planningRules = ref({ prequalification: { method_codes: ['CMB'] }, eoi: { amount: 50000, currency_code: 'USD', procurement_group_code: 'CONSULTANCY', procurement_method_code: 'RFP' } });
+const publicHolidays = ref([]);
 const serviceDeliveryStandards = ref([]);
 const ready = ref(false), submitting = ref(false), matching = ref(false), errorMessage = ref(''), notice = ref(''), saveStatus = ref(''), catalogueStatus = ref(''), rowErrors = ref({});
 const exemptionTypes = ref([]), groundDialog = ref(null), groundError = ref('');
@@ -186,10 +193,10 @@ const unclassifiedRows = computed(() => rows.value.filter(row => !row.unspsc_id)
 const matchedRows = computed(() => rows.value.length - unclassifiedRows.value);
 const detailIncompleteRows = computed(() => rows.value.filter(row => {
   const hasPricing = [row.quantity, row.unit_cost].every(value => value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0);
-  const missingEoiDates = row.eoi && (!row.eoi_publication_date || !row.eoi_closing_date);
+  const invalidEoiSchedule = row.eoi && (!row.eoi_publication_date || !row.eoi_closing_date || !row.bid_notice_publication_date || row.bid_notice_publication_date <= row.eoi_closing_date);
   const hasDeliveryTime = row.lead_time_days !== '' && row.lead_time_days !== null
     && Number.isInteger(Number(row.lead_time_days)) && Number(row.lead_time_days) >= 0;
-  return !row.description?.trim() || !row.competition_scope || !hasDeliveryTime || !hasPricing || missingEoiDates || invalidFrameworkAward(row) || (exemptionMode.value && Boolean(groundsValidationError(row)));
+  return !row.description?.trim() || !row.competition_scope || !hasDeliveryTime || !hasPricing || invalidEoiSchedule || invalidFrameworkAward(row) || (exemptionMode.value && Boolean(groundsValidationError(row)));
 }).length);
 const workflowStep = computed(() => {
   if (!rows.value.length || detailIncompleteRows.value) return 1;
@@ -258,11 +265,13 @@ function reconcilePlanningApplicability(row) {
   if (!applicability.eoiRequired) {
     if (row.eoi_publication_date) row.eoi_publication_date = '';
     if (row.eoi_closing_date) row.eoi_closing_date = '';
+  } else {
+    row.eoi_closing_date = eoiClosingDate(row.eoi_publication_date, publicHolidays.value) || '';
   }
 }
 const dateColumns = [
   { key: 'eoi_publication_date', label: 'EOI publication date', eoiOnly: true },
-  { key: 'eoi_closing_date', label: 'EOI closing date', eoiOnly: true },
+  { key: 'eoi_closing_date', label: 'EOI closing date', eoiOnly: true, auto: true },
   { key: 'bid_notice_publication_date', label: 'Bid notice publication date' },
 ];
 const fallbackTermFields = {
@@ -323,12 +332,15 @@ async function initializeDraft() {
     rows.value = loadGridDraft(window.localStorage, draftKey).map(row => ({ ...newGridRow(row.uuid), ...row, minimum_service_delivery_standard_id: row.minimum_service_delivery_standard_id ?? null, comments: row.comments ?? '', grounds: exemptionMode.value ? (row.grounds || []) : undefined, unspsc_confirmed: Boolean(row.unspsc_id) }));
     page.value = 1; rowErrors.value = {}; ready.value = true; saveStatus.value = rows.value.length ? 'Local draft restored' : 'No local draft yet';
     await store.fetchItemLookups();
-    const [rulesResponse, standardsResponse] = await Promise.all([
+    const [rulesResponse, standardsResponse, holidaysResponse] = await Promise.all([
       client('/api/v1/annual-procurement-plans/items/planning-rules'),
       client('/api/v1/minimum-service-delivery-standards/list'),
+      client('/api/v1/public-holidays/list'),
     ]);
     planningRules.value = rulesResponse?.data ?? planningRules.value;
     serviceDeliveryStandards.value = standardsResponse?.data ?? standardsResponse ?? [];
+    const holidays = holidaysResponse?.data ?? holidaysResponse;
+    publicHolidays.value = Array.isArray(holidays) ? holidays : [];
     rows.value.forEach(reconcilePlanningApplicability);
     if (exemptionMode.value) {
       const response = await client('/api/v1/exemption-types/list');
@@ -432,7 +444,9 @@ async function upload() {
     else if (invalidFrameworkAward(row)) rowErrors.value[row.uuid] = 'Select Award for Direct Procurement.';
     else if (row.lead_time_days === '' || row.lead_time_days === null || !Number.isInteger(Number(row.lead_time_days)) || Number(row.lead_time_days) < 0) rowErrors.value[row.uuid] = 'Enter the expected delivery / completion time as a whole number of days.';
     else if (![row.quantity, row.unit_cost].every(value => value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0)) rowErrors.value[row.uuid] = 'Quantity and unit cost must be zero or greater.';
-    else if (row.eoi && (!row.eoi_publication_date || !row.eoi_closing_date)) rowErrors.value[row.uuid] = 'Enter the EOI publication and closing dates required for this consultancy item.';
+    else if (row.eoi && !row.eoi_publication_date) rowErrors.value[row.uuid] = 'Enter the EOI publication date; the closing date is calculated automatically.';
+    else if (row.eoi && !row.bid_notice_publication_date) rowErrors.value[row.uuid] = 'Enter the bid notice publication date after the calculated EOI closing date.';
+    else if (row.eoi && row.bid_notice_publication_date <= row.eoi_closing_date) rowErrors.value[row.uuid] = `Bid notice publication must be after the EOI closing date (${row.eoi_closing_date}).`;
     else if (exemptionMode.value && groundsValidationError(row)) rowErrors.value[row.uuid] = groundsValidationError(row);
   }
   if (Object.keys(rowErrors.value).length) { rowFilter.value = 'all'; page.value = Math.floor(rows.value.findIndex(row => rowErrors.value[row.uuid]) / 25) + 1; errorMessage.value = 'Correct the highlighted rows before uploading.'; return; }
