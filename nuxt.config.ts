@@ -22,6 +22,7 @@ export default defineNuxtConfig({
     public: {
       docmanBaseUrl: process.env.NUXT_PUBLIC_DOCMAN_BASE_URL || 'http://localhost:8001',
       docmanApiKey: process.env.NUXT_PUBLIC_DOCMAN_KEY || '',
+      turnstileSiteKey: process.env.NUXT_PUBLIC_TURNSTILE_SITE_KEY || '',
     },
   },
   sanctum: {

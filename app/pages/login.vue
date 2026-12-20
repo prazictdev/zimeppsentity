@@ -61,9 +61,21 @@
               </label>
             </fieldset>
 
-        
+            <div>
+              <TurnstileWidget
+                v-if="turnstileSiteKey"
+                :site-key="turnstileSiteKey"
+                :reset-key="turnstileResetKey"
+                @verified="handleTurnstileVerified"
+                @expired="handleTurnstileExpired"
+                @error="handleTurnstileError"
+              />
+              <p v-if="turnstileError" class="mt-1 text-xs text-error" role="alert" aria-live="polite">
+                {{ turnstileError }}
+              </p>
+            </div>
 
-            <button type="submit" class="btn btn-success w-full" :disabled="submitting">
+            <button type="submit" class="btn btn-success w-full" :disabled="submitting || !turnstileToken">
               <span v-if="submitting">Signing in...</span>
               <span v-else>Sign in</span>
             </button>
@@ -94,12 +106,17 @@ useHead({
 });
 
 const toast = useToast();
+const config = useRuntimeConfig();
 const imgUrl = ref('/img/logo.png');
 const route = useRoute();
 const authHelper = useAuthHelper();
 
 const submitting = ref(false);
 const errorMessage = ref('');
+const turnstileSiteKey = config.public.turnstileSiteKey;
+const turnstileToken = ref('');
+const turnstileError = ref(turnstileSiteKey ? '' : 'Human verification is not configured.');
+const turnstileResetKey = ref(0);
 const errors = reactive({
   email: '',
   password: '',
@@ -109,14 +126,42 @@ const form = reactive({
   password: '',
 });
 
+const handleTurnstileVerified = (token) => {
+  turnstileToken.value = token;
+  turnstileError.value = '';
+};
+
+const handleTurnstileExpired = () => {
+  turnstileToken.value = '';
+  turnstileError.value = 'Human verification expired. Please verify again.';
+};
+
+const handleTurnstileError = () => {
+  turnstileToken.value = '';
+  turnstileError.value = 'Human verification could not load. Please refresh and try again.';
+};
+
+const resetTurnstile = () => {
+  turnstileToken.value = '';
+  turnstileResetKey.value += 1;
+};
+
 const handleLogin = async () => {
+  if (!turnstileToken.value) {
+    turnstileError.value = 'Complete the human verification before signing in.';
+    return;
+  }
+
   submitting.value = true;
   errorMessage.value = '';
   try {
    const validData = await AuthSchema.validate(form, { abortEarly: false });
    
-    const { ok, error } = await authHelper.loginWithPassword(validData);
-    console.log(error);
+    const { ok, error } = await authHelper.loginWithPassword({
+      ...validData,
+      turnstileToken: turnstileToken.value,
+    });
+    resetTurnstile();
     if (!ok) {
       toast.error({
         title: 'Login failed',

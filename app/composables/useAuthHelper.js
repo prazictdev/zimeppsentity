@@ -61,9 +61,13 @@ export const useAuthHelper = () => {
     return message;
   };
 
-  const loginWithPassword = async ({ email, password }) => {
+  const loginWithPassword = async ({ email, password, turnstileToken }) => {
     try {
-      const response = await withCsrfRetry(() => login({ email, password }, true));
+      const response = await withCsrfRetry(() => login({
+        email,
+        password,
+        turnstile_token: turnstileToken,
+      }, true));
 
       if (response?.status === 'error') {
         return {
