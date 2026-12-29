@@ -1,3 +1,14 @@
+export function planImportError(error) {
+  const status = error?.response?.status ?? error?.statusCode ?? error?.status;
+  const data = error?.data ?? error?.response?._data;
+  if (status === 413) return 'The spreadsheet exceeds the server upload limit. Split it into smaller files and retry.';
+  if (status === 504 || status === 408) return 'The import timed out. Try a smaller batch of rows.';
+  if (data?.errors?.file?.length) return [data.errors.file].flat().join(' ');
+  if (data?.message && status !== 500) return data.message;
+  if (!status) return 'No response from the import service. Check your connection and retry.';
+  return `The import service returned HTTP ${status}. Retry or contact support.`;
+}
+
 export const gridDraftKey = (userId, planUuid) => `app-item-grid:v1:${userId}:${planUuid}`;
 export const exemptionGridDraftKey = (userId, exemptionUuid) => `exemption-item-grid:v1:${userId}:${exemptionUuid}`;
 export const supplementGridDraftKey = (userId, supplementUuid) => `supplement-item-grid:v1:${userId}:${supplementUuid}`;
@@ -48,7 +59,7 @@ export function dateAfter(date) {
 }
 export function newGridRow(uuid) {
   return {
-    uuid, reference_no: '', description: '', unspsc_id: null, unspsc_label: '',
+    uuid, reference_no: '', description: '', unspsc_id: null, unspsc_code: '', unspsc_label: '',
     procurementgroup_id: null, procurementmethod_id: null, competition_scope: 'DOMESTIC', sourceoffunds_id: null, unitofmeasure_id: null,
     quantity: 0, unit_cost: 0, expensecategory: 'MOOE', award_type: 'AWARD', quarter: null,
     pre_qualification: false, eoi: false, spoc: false, sustainable_procurement: false, affirmative_procurement: false,
@@ -59,7 +70,7 @@ export function newGridRow(uuid) {
 }
 export function gridPayload(row) {
   return {
-    ...Object.fromEntries(Object.keys(newGridRow(row.uuid)).filter(key => key !== 'unspsc_label')
+    ...Object.fromEntries(Object.keys(newGridRow(row.uuid)).filter(key => key !== 'unspsc_label' && key !== 'unspsc_id')
       .map(key => [key, row[key] === '' && key !== 'description' ? null : row[key]])),
     quarter: publicationQuarter(row.bid_notice_publication_date),
     eoi_closing_date: row.eoi ? eoiClosingDate(row.eoi_publication_date) : null,
@@ -71,6 +82,7 @@ export function newExemptionGridRow(uuid) {
 export function exemptionGridPayload(row) {
   return {
     ...gridPayload(row),
+    unspsc_id: row.unspsc_id,
     grounds: (row.grounds || []).map(({ exemption_type_id, justification, requested_terms }) => ({ exemption_type_id, justification, requested_terms })),
   };
 }

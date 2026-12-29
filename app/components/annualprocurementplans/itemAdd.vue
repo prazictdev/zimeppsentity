@@ -17,8 +17,8 @@
         <div class="border-b border-base-200 px-4 py-4 sm:px-6">
           <ul class="steps steps-horizontal w-full text-xs sm:text-sm" aria-label="Item upload progress">
             <li :class="['step', workflowStep >= 1 ? 'step-primary' : '']">Add items &amp; details</li>
-            <li :class="['step', workflowStep >= 2 ? 'step-primary' : '']">Match UNSPSC</li>
-            <li :class="['step', workflowStep >= 3 ? 'step-primary' : '']">Upload</li>
+            <li v-if="exemptionMode" :class="['step', workflowStep >= 2 ? 'step-primary' : '']">Match UNSPSC</li>
+            <li :class="['step', workflowStep >= uploadStep ? 'step-primary' : '']">Upload</li>
           </ul>
         </div>
 
@@ -58,8 +58,8 @@
             <button type="button" :class="['btn btn-sm', rowFilter === 'matched' ? 'btn-success' : 'btn-outline']" @click="rowFilter = 'matched'"><Icon name="lucide:circle-check" />Matched {{ matchedRows }}</button>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button v-if="workflowStep === 2" class="btn btn-outline btn-sm" :disabled="submitting || matching || !ready" @click="runServerMatching(rows)"><span v-if="matching" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:sparkles" />{{ matching ? 'Matching…' : `Match ${unclassifiedRows} UNSPSC` }}</button>
-              <button class="btn btn-primary btn-sm" :disabled="submitting || !ready || workflowStep !== 3" @click="openUploadDialog"><Icon name="lucide:cloud-upload" />Upload {{ rows.length }} {{ rows.length === 1 ? 'item' : 'items' }}</button>
+              <button v-if="exemptionMode && workflowStep === 2" class="btn btn-outline btn-sm" :disabled="submitting || matching || !ready" @click="runServerMatching(rows)"><span v-if="matching" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:sparkles" />{{ matching ? 'Matching…' : `Match ${unclassifiedRows} UNSPSC` }}</button>
+              <button class="btn btn-primary btn-sm" :disabled="submitting || !ready || workflowStep !== uploadStep" @click="openUploadDialog"><Icon name="lucide:cloud-upload" />Upload {{ rows.length }} {{ rows.length === 1 ? 'item' : 'items' }}</button>
             </div>
           </div>
           <div v-if="uploadReadinessMessage" class="alert alert-warning alert-soft mt-3 py-2 text-sm" role="status">
@@ -68,12 +68,18 @@
           </div>
         <fieldset :disabled="submitting" :class="['mt-3 min-h-0 min-w-0 flex-1 overflow-auto rounded-xl border border-base-300', fullscreenOpen ? 'h-full' : 'max-h-[65vh]']">
           <table class="item-grid table table-sm">
-            <thead><tr><th>Row</th><th>Item summary *</th><th v-if="showUnspscStep">UNSPSC *</th><th>Reference</th><th v-for="column in lookupColumns" :key="column.key">{{ column.label }}</th><th>Scope</th><th v-if="exemptionMode">Exemption grounds *</th><th>Qty</th><th>Unit cost</th><th title="Calculated from the bid notice publication date">Quarter (auto)</th><th>Expense</th><th>Award type</th><th>SPOC</th><th v-for="column in dayColumns" :key="column.key" :title="column.help">{{ column.label }}</th><th v-if="showPrequalificationColumn">Pre-qual.</th><th v-if="showEoiColumns">EOI</th><th v-for="column in flagColumns" :key="column.key">{{ column.label }}</th><th v-for="column in displayedDateColumns" :key="column.key">{{ column.label }}</th><th>Service standard</th><th>Messages</th></tr></thead>
+            <thead><tr><th>Row</th><th>Item summary *</th><th v-if="!exemptionMode || showUnspscStep">UNSPSC *</th><th>Reference</th><th v-for="column in lookupColumns" :key="column.key">{{ column.label }}</th><th>Scope</th><th v-if="exemptionMode">Exemption grounds *</th><th>Qty</th><th>Unit cost</th><th title="Calculated from the bid notice publication date">Quarter (auto)</th><th>Expense</th><th>Award type</th><th>SPOC</th><th v-for="column in dayColumns" :key="column.key" :title="column.help">{{ column.label }}</th><th v-if="showPrequalificationColumn">Pre-qual.</th><th v-if="showEoiColumns">EOI</th><th v-for="column in flagColumns" :key="column.key">{{ column.label }}</th><th v-for="column in displayedDateColumns" :key="column.key">{{ column.label }}</th><th>Service standard</th><th>Messages</th></tr></thead>
             <tbody><template v-for="row in visibleRows" :key="row.uuid">
               <tr :class="['align-top', showUnspscStep && !row.unspsc_id ? 'bg-warning/10' : '']">
                 <td><span class="block mb-2">{{ rowNumber(row) }}</span><button type="button" class="btn btn-error btn-outline btn-xs btn-square" aria-label="Delete row" title="Delete row" :disabled="row._sent || submitting" @click="removeRow(row)"><Icon name="lucide:trash-2" /></button></td>
                 <td><textarea v-model="row.description" rows="2" class="textarea w-56" :disabled="row._sent" :aria-label="`Item summary row ${rowNumber(row)}`" maxlength="5000" /><p v-if="rowErrors[row.uuid]" class="mt-1 max-w-56 text-xs text-error">{{ rowErrors[row.uuid] }}</p><p v-if="row.import_warnings?.length" class="mt-1 max-w-56 text-xs text-warning">{{ row.import_warnings.join(' ') }}</p></td>
-                <td v-if="showUnspscStep" class="min-w-60"><div class="mb-1 max-w-64 text-xs">{{ row.unspsc_label || 'Select a commodity' }}</div><p v-if="row.imported_object_code && !row.unspsc_id" class="mb-1 text-xs text-warning">Imported code: {{ row.imported_object_code }}. Find the closest commodity from the catalogue.</p><button class="btn btn-outline btn-xs" :disabled="row._sent" @click="openSearch(row)"><Icon name="lucide:search" />Search UNSPSC</button></td>
+                <td v-if="!exemptionMode" class="min-w-36">
+                  <input v-model.trim="row.unspsc_code" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8"
+                    :aria-label="`UNSPSC code row ${rowNumber(row)}`" placeholder="8 digits" :disabled="row._sent || submitting"
+                    class="input w-32 font-mono" :class="{ 'input-error': !validCode(row) }" />
+                  <p v-if="!validCode(row)" class="text-xs text-error">Enter 8 digits.</p>
+                </td>
+                <td v-else-if="showUnspscStep" class="min-w-60"><div class="mb-1 max-w-64 text-xs">{{ row.unspsc_label || 'Select a commodity' }}</div><p v-if="row.imported_object_code && !row.unspsc_id && !row.unspsc_code" class="mb-1 text-xs text-warning">Imported code: {{ row.imported_object_code }}. Find the closest commodity from the catalogue.</p><button class="btn btn-outline btn-xs" :disabled="row._sent" @click="openSearch(row)"><Icon name="lucide:search" />Search UNSPSC</button></td>
                 <td><input v-model="row.reference_no" class="input input-sm w-36" :disabled="row._sent" aria-label="Reference" maxlength="100" /></td>
                 <td v-for="column in lookupColumns" :key="column.key"><select v-model="row[column.key]" class="select select-sm w-44" :disabled="row._sent" :aria-label="column.label"><option :value="null">Select</option><option v-for="option in store[column.list]" :key="option.id" :value="option.id">{{ option.name }}</option></select></td>
                 <td class="min-w-56"><select v-model="row.competition_scope" class="select select-sm w-44" :disabled="row._sent" aria-label="Preferred competition scope"><option value="DOMESTIC">Domestic</option><option value="INTERNATIONAL">International</option></select></td>
@@ -102,7 +108,7 @@
                 <td><select v-model="row.minimum_service_delivery_standard_id" class="select select-sm w-72" :disabled="row._sent" aria-label="Minimum service delivery standard"><option :value="null">Not applicable</option><option v-for="standard in serviceDeliveryStandards" :key="standard.id" :value="standard.id">{{ standard.name }}</option></select></td>
                 <td class="text-center"><ProcurementItemsCommentButton v-model="row.comments" :item-title="row.description" /></td>
               </tr>
-            </template><tr v-if="!visibleRows.length"><td :colspan="16 + dayColumns.length + flagColumns.length + displayedDateColumns.length + Number(showPrequalificationColumn) + Number(showEoiColumns) + Number(showUnspscStep) + Number(exemptionMode)" class="empty-grid py-16 text-base-content/50">{{ emptyGridMessage }}</td></tr></tbody>
+            </template><tr v-if="!visibleRows.length"><td :colspan="16 + dayColumns.length + flagColumns.length + displayedDateColumns.length + Number(showPrequalificationColumn) + Number(showEoiColumns) + Number(!exemptionMode || showUnspscStep) + Number(exemptionMode)" class="empty-grid py-16 text-base-content/50">{{ emptyGridMessage }}</td></tr></tbody>
           </table>
         </fieldset>
         <div class="mt-3 flex items-center justify-between gap-3"><div class="flex items-center gap-2 text-xs text-base-content/60" role="status"><span v-if="ready" class="status status-success status-xs" />{{ catalogueStatus || saveStatus || 'Preparing your draft…' }}</div><div class="flex items-center gap-2"><button class="btn btn-sm" :disabled="page <= 1 || submitting" @click="page--">Previous</button><span class="text-sm">{{ page }} / {{ lastPage }}</span><button class="btn btn-sm" :disabled="page >= lastPage || submitting" @click="page++">Next</button></div></div>
@@ -130,7 +136,7 @@
     </dialog>
     <dialog ref="uploadDialog" class="modal" @cancel="submitting ? $event.preventDefault() : closeUploadDialog()">
       <div class="modal-box max-w-lg">
-        <div class="flex items-start gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Icon name="lucide:cloud-upload" class="h-5 w-5" /></span><div><h3 class="text-lg font-bold">Upload items to {{ targetLabel }}?</h3><p class="mt-1 text-sm text-base-content/60">{{ rows.length }} {{ rows.length === 1 ? 'item has' : 'items have' }} completed details and UNSPSC matching.</p></div></div>
+        <div class="flex items-start gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Icon name="lucide:cloud-upload" class="h-5 w-5" /></span><div><h3 class="text-lg font-bold">Upload items to {{ targetLabel }}?</h3><p class="mt-1 text-sm text-base-content/60">{{ rows.length }} {{ rows.length === 1 ? 'item has' : 'items have' }} completed details.</p></div></div>
         <div class="mt-4 rounded-lg bg-base-200/60 p-3 text-sm">{{ uploadNote }}</div>
         <p v-if="errorMessage" class="mt-3 text-sm text-error" role="alert">{{ errorMessage }}</p>
         <div class="modal-action"><button class="btn" :disabled="submitting" @click="closeUploadDialog">Cancel</button><button class="btn btn-primary" :disabled="submitting" @click="upload"><span v-if="submitting" class="loading loading-spinner loading-sm" /><Icon v-else name="lucide:cloud-upload" />{{ submitting ? 'Uploading…' : 'Confirm upload' }}</button></div>
@@ -184,7 +190,9 @@ const serviceDeliveryStandards = ref([]);
 const ready = ref(false), submitting = ref(false), matching = ref(false), errorMessage = ref(''), notice = ref(''), saveStatus = ref(''), catalogueStatus = ref(''), rowErrors = ref({});
 const exemptionTypes = ref([]), groundDialog = ref(null), groundError = ref('');
 let groundRow = null;
-const showUnspscStep = computed(() => workflowStep.value >= 2);
+const uploadStep = computed(() => exemptionMode.value ? 3 : 2);
+const showUnspscStep = computed(() => exemptionMode.value && workflowStep.value >= 2);
+const validCode = row => /^[0-9]{8}$/.test(row.unspsc_code);
 const filteredRows = computed(() => rows.value.filter(row => !showUnspscStep.value || rowFilter.value === 'all' || (rowFilter.value === 'unmatched' ? !row.unspsc_id : Boolean(row.unspsc_id))));
 const visibleRows = computed(() => filteredRows.value.slice((page.value - 1) * 25, page.value * 25));
 const lastPage = computed(() => Math.max(1, Math.ceil(filteredRows.value.length / 25)));
@@ -196,18 +204,18 @@ const detailIncompleteRows = computed(() => rows.value.filter(row => {
   const invalidEoiSchedule = row.eoi && (!row.eoi_publication_date || !row.eoi_closing_date || !row.bid_notice_publication_date || row.bid_notice_publication_date < minimumBidNotice);
   const hasDeliveryTime = row.lead_time_days !== '' && row.lead_time_days !== null
     && Number.isInteger(Number(row.lead_time_days)) && Number(row.lead_time_days) >= 0;
-  return !row.description?.trim() || !row.competition_scope || !hasDeliveryTime || !hasPricing || invalidEoiSchedule || invalidFrameworkAward(row) || (exemptionMode.value && Boolean(groundsValidationError(row)));
+  return (!exemptionMode.value && !validCode(row)) || !row.description?.trim() || !row.competition_scope || !hasDeliveryTime || !hasPricing || invalidEoiSchedule || invalidFrameworkAward(row) || (exemptionMode.value && Boolean(groundsValidationError(row)));
 }).length);
 const workflowStep = computed(() => {
   if (!rows.value.length || detailIncompleteRows.value) return 1;
-  if (unclassifiedRows.value) return 2;
-  return 3;
+  if (exemptionMode.value && unclassifiedRows.value) return 2;
+  return uploadStep.value;
 });
 const uploadReadinessMessage = computed(() => {
   if (workflowStep.value === 1) return exemptionMode.value
     ? 'Complete every required item detail and configure the exemption grounds before uploading.'
     : 'Complete every required item detail before uploading.';
-  if (workflowStep.value === 2) return 'Assign a UNSPSC commodity to every item before uploading.';
+  if (exemptionMode.value && workflowStep.value === 2) return 'Assign a UNSPSC commodity to every item before uploading.';
   return '';
 });
 const unsavedRows = computed(() => rows.value.filter(row => !row._sent));
@@ -329,7 +337,7 @@ async function initializeDraft() {
     draftKey = exemptionMode.value
       ? exemptionGridDraftKey(currentUserId.value, props.exemptionUuid)
       : (supplementMode.value ? supplementGridDraftKey(currentUserId.value, props.supplementUuid) : gridDraftKey(currentUserId.value, props.planUuid));
-    rows.value = loadGridDraft(window.localStorage, draftKey).map(row => ({ ...newGridRow(row.uuid), ...row, minimum_service_delivery_standard_id: row.minimum_service_delivery_standard_id ?? null, comments: row.comments ?? '', grounds: exemptionMode.value ? (row.grounds || []) : undefined, unspsc_confirmed: Boolean(row.unspsc_id) }));
+    rows.value = loadGridDraft(window.localStorage, draftKey).map(row => ({ ...newGridRow(row.uuid), ...row, unspsc_code: row.unspsc_code || row.unspsc_label?.match(/^\d{8}\b/)?.[0] || '', minimum_service_delivery_standard_id: row.minimum_service_delivery_standard_id ?? null, comments: row.comments ?? '', grounds: exemptionMode.value ? (row.grounds || []) : undefined, unspsc_confirmed: Boolean(row.unspsc_id) }));
     page.value = 1; rowErrors.value = {}; ready.value = true; saveStatus.value = rows.value.length ? 'Local draft restored' : 'No local draft yet';
     await store.fetchItemLookups();
     const [rulesResponse, standardsResponse, holidaysResponse] = await Promise.all([
@@ -365,20 +373,18 @@ async function importRows(importedRows, warnings = []) {
     ...imported,
     uuid: imported.uuid || crypto.randomUUID(),
     unspsc_id: null,
-    unspsc_label: '',
+    unspsc_label: imported.unspsc_code || '',
+    imported_object_code: imported.unspsc_code || imported.imported_object_code || '',
     _sent: false,
   }));
   rows.value.push(...prepared);
   page.value = Math.floor(firstImportedIndex / 25) + 1;
   errorMessage.value = '';
-  notice.value = `${prepared.length} rows loaded into this browser. Assign a UNSPSC commodity to every row before bulk upload.${warnings.length ? ` ${warnings.length} lookup warning(s) need review.` : ''}`;
+  notice.value = `${prepared.length} rows loaded into this browser. ${exemptionMode.value ? 'Assign a UNSPSC commodity to every row before bulk upload.' : 'Review the UNSPSC codes before uploading.'}${warnings.length ? ` ${warnings.length} lookup warning(s) need review.` : ''}`;
   saveDraft();
 }
 function unspscEndpoint(action) {
-  if (exemptionMode.value) return `/api/v1/exemptions/${props.exemptionUuid}/items/${action}`;
-  return supplementMode.value
-    ? `/api/v1/annual-procurement-plans/${props.planUuid}/supplements/${props.supplementUuid}/items/${action}`
-    : `/api/v1/annual-procurement-plans/${props.planUuid}/items/${action}`;
+  return `/api/v1/exemptions/${props.exemptionUuid}/items/${action}`;
 }
 async function runServerMatching(targetRows) {
   const candidates = targetRows.filter(row => !row.unspsc_id);
@@ -420,7 +426,7 @@ async function openFullscreen() { fullscreenOpen.value = true; await nextTick();
 function closeFullscreen() { fullscreenDialog.value?.close(); fullscreenOpen.value = false; }
 function openAddItems() { if (ready.value && !submitting.value) addItemsDialog.value?.showModal(); }
 function closeAddItems() { addItemsDialog.value?.close(); }
-function openUploadDialog() { if (workflowStep.value === 3 && !submitting.value) { errorMessage.value = ''; uploadDialog.value?.showModal(); } }
+function openUploadDialog() { if (workflowStep.value === uploadStep.value && !submitting.value) { errorMessage.value = ''; uploadDialog.value?.showModal(); } }
 function closeUploadDialog() { if (!submitting.value) uploadDialog.value?.close(); }
 function openDeleteAll() { if (unsavedRows.value.length && !submitting.value) deleteAllDialog.value.showModal(); }
 function closeDeleteAll() { deleteAllDialog.value?.close(); }
@@ -439,7 +445,9 @@ async function upload() {
   if (submitting.value || !rows.value.length) return;
   rowErrors.value = {}; errorMessage.value = ''; notice.value = '';
   for (const row of rows.value) {
-    if (!row.description.trim() || !row.unspsc_id) rowErrors.value[row.uuid] = 'Enter a description and select a UNSPSC commodity.';
+    if (!row.description.trim()) rowErrors.value[row.uuid] = 'Enter a description.';
+    else if (!exemptionMode.value && !validCode(row)) rowErrors.value[row.uuid] = 'Enter an eight-digit UNSPSC code.';
+    else if (exemptionMode.value && !row.unspsc_id) rowErrors.value[row.uuid] = 'Select a UNSPSC commodity.';
     else if (!['DOMESTIC', 'INTERNATIONAL'].includes(row.competition_scope)) rowErrors.value[row.uuid] = 'Select whether competition is domestic or international.';
     else if (invalidFrameworkAward(row)) rowErrors.value[row.uuid] = 'Select Award for Direct Procurement.';
     else if (row.lead_time_days === '' || row.lead_time_days === null || !Number.isInteger(Number(row.lead_time_days)) || Number(row.lead_time_days) < 0) rowErrors.value[row.uuid] = 'Enter the expected delivery / completion time as a whole number of days.';

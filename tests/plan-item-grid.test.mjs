@@ -1,9 +1,17 @@
+import { planImportError } from '../app/utils/planItemGrid.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
 import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc';
 import { AnnualprocurementplanItemSchema } from '../app/utils/AnnualprocurementplanItemSchema.js';
 import { bidNoticeMinimumDate, dateAfter, eoiClosingDate, gridDraftKey, newGridRow, gridPayload, loadGridDraft, publicationQuarter, saveGridDraft, uploadGridRows } from '../app/utils/planItemGrid.js';
+
+test('explains failed spreadsheet imports even without a JSON response', () => {
+  assert.match(planImportError({ response: { status: 413 }, data: '<html>' }), /upload limit/);
+  assert.match(planImportError(new TypeError('fetch failed')), /connection/);
+  assert.equal(planImportError({ status: 503, data: { message: 'S3 unavailable' } }), 'S3 unavailable');
+  assert.equal(planImportError({ status: 422, data: { errors: { file: ['Missing column'] } } }), 'Missing column');
+});
 
 function storage() {
   const values = new Map();
@@ -117,16 +125,15 @@ test('validation failures unlock rows for correction and storage failures preven
   assert.equal(sent, false); assert.equal(rows.length, 1);
 });
 
-test('grid component compiles and adds local rows, selects UNSPSC, and restores draft', async () => {
+test('grid component compiles and adds local rows, uploads Excel codes without matching, and restores draft', async () => {
   const componentSource = fs.readFileSync(new URL('../app/components/annualprocurementplans/itemAdd.vue', import.meta.url), 'utf8');
   const { descriptor } = parse(componentSource);
   const script = compileScript(descriptor, { id: 'grid' });
   const template = compileTemplate({ source: descriptor.template.content, id: 'grid', filename: 'itemAdd.vue', compilerOptions: { bindingMetadata: script.bindings } });
   assert.deepEqual(template.errors, []);
   assert.match(componentSource, />Add items &amp; details<\/li>/);
-  assert.match(componentSource, />Match UNSPSC<\/li>/);
-  assert.match(componentSource, /workflowStep >= 3[^\n]+>Upload<\/li>/);
-  assert.match(componentSource, /detailIncompleteRows\.value\) return 1;[\s\S]+if \(unclassifiedRows\.value\) return 2;[\s\S]+return 3;/);
+  assert.match(componentSource, /v-if="exemptionMode"[^\n]+>Match UNSPSC<\/li>/);
+  assert.match(componentSource, /workflowStep >= uploadStep[^\n]+>Upload<\/li>/);
   assert.match(componentSource, /ref="addItemsDialog" class="modal"/);
   assert.match(componentSource, /<button class="btn btn-primary btn-sm"[^>]+@click="openAddItems"[\s\S]*?<AnnualprocurementplansItemImport/);
   const addItemsDialog = componentSource.match(/<dialog ref="addItemsDialog"[\s\S]*?<\/dialog>/)?.[0] ?? '';
@@ -140,7 +147,7 @@ test('grid component compiles and adds local rows, selects UNSPSC, and restores 
   assert.doesNotMatch(componentSource, /loadUnspscCatalogue|unspsc-catalogue/);
   assert.match(componentSource, /unspsc-search/);
   assert.match(componentSource, /unspsc-match/);
-  assert.match(componentSource, /v-if="showUnspscStep">UNSPSC \*<\/th>/);
+  assert.match(componentSource, /v-model\.trim="row\.unspsc_code"/);
   assert.match(componentSource, /v-model="row.minimum_service_delivery_standard_id"/);
   assert.match(componentSource, /v-model="row.comments"/);
   assert.match(componentSource, /Quarter \(auto\)/);
@@ -181,12 +188,17 @@ test('grid component compiles and adds local rows, selects UNSPSC, and restores 
   await vm.initializeDraft();
   assert.equal(vm.ready.value, true);
   assert.equal(vm.errorMessage.value, '');
-  vm.rowCount.value = 3; vm.addRows();
+  await vm.importRows([{ uuid: 'from-excel', unspsc_code: '01234567' }]);
+  assert.equal(vm.rows.value[0].unspsc_label, '01234567');
+  assert.equal(vm.rows.value[0].unspsc_id, null);
+  assert.ok(module.requests.every(request => !request.url.includes('/unspsc-')));
+  vm.rowCount.value = 2; vm.addRows();
   assert.ok(module.local.has(gridDraftKey(3, 'plan1')));
   assert.equal(vm.rows.value.length, 3);
   assert.equal(vm.workflowStep.value, 1);
   vm.rows.value.forEach((draftRow, index) => {
     draftRow.description = `Office laptop ${index + 1}`;
+    if (index) draftRow.unspsc_code = '43211503';
     draftRow.lead_time_days = 30;
   });
   assert.equal(vm.workflowStep.value, 2);
@@ -195,26 +207,29 @@ test('grid component compiles and adds local rows, selects UNSPSC, and restores 
   assert.equal(vm.workflowStep.value, 1);
   vm.rows.value[0].award_type = 'AWARD';
   assert.equal(vm.workflowStep.value, 2);
-  vm.rows.value.forEach(draftRow => { draftRow.unspsc_id = 9; });
-  assert.equal(vm.workflowStep.value, 3);
+  assert.equal(vm.showUnspscStep.value, false);
+  assert.equal(vm.workflowStep.value, vm.uploadStep.value);
+  assert.equal(gridPayload(vm.rows.value[0]).unspsc_code, '01234567');
+  assert.ok(!('unspsc_id' in gridPayload(vm.rows.value[0])));
+  vm.rows.value[0].unspsc_code = '123';
+  assert.equal(vm.workflowStep.value, 1);
+  vm.rows.value[0].unspsc_code = '01234567';
+  assert.equal(vm.workflowStep.value, 2);
   vm.rows.value[0].unit_cost = 25;
-  assert.equal(vm.workflowStep.value, 3);
+  assert.equal(vm.workflowStep.value, 2);
   assert.equal(module.leaveGuard(), true);
   vm.submitting.value = true;
   assert.equal(module.leaveGuard(), false);
   vm.submitting.value = false;
   vm.rows.value[0].description = 'Office laptop';
-  vm.openSearch(vm.rows.value[0]); await vm.search(1);
-  vm.choose(vm.hits.value[0]);
-  assert.equal(vm.rows.value[0].unspsc_id, 9);
-  assert.ok(module.requests.some(request => request.url.includes('/unspsc-search?')));
-  assert.ok(module.requests.every(request => !request.url.includes('/unspsc-catalogue')));
-  await vm.initializeDraft(); assert.equal(vm.rows.value[0].unspsc_id, 9); assert.equal(vm.rows.value.length, 3);
+  assert.ok(module.requests.every(request => !request.url.includes('/unspsc-')));
+  vm.saveDraft();
+  await vm.initializeDraft(); assert.equal(vm.rows.value[0].unspsc_code, '01234567'); assert.equal(vm.rows.value.length, 3);
   const keptIds = [vm.rows.value[0].uuid, vm.rows.value[2].uuid];
   vm.removeRow(vm.rows.value[1]);
   await vm.initializeDraft();
   assert.deepEqual(vm.rows.value.map(row => row.uuid), keptIds);
-  assert.equal(vm.rows.value[0].unspsc_id, 9);
+  assert.equal(vm.rows.value[0].unspsc_code, '01234567');
   vm.rows.value[0]._sent = true;
   vm.removeRow(vm.rows.value[0]);
   assert.equal(vm.rows.value.length, 2);
@@ -253,7 +268,7 @@ test('uses exemption-scoped import and UNSPSC helpers and keeps upload visible u
 
   assert.match(gridSource, /exemptions\/\$\{props\.exemptionUuid\}\/items\/\$\{action\}/);
   assert.match(gridSource, /:exemption-uuid="exemptionUuid"/);
-  assert.match(gridSource, /:disabled="submitting \|\| !ready \|\| workflowStep !== 3"/);
+  assert.match(gridSource, /:disabled="submitting \|\| !ready \|\| workflowStep !== uploadStep"/);
   assert.doesNotMatch(gridSource, /v-if="workflowStep === 3" class="btn btn-primary btn-sm"/);
   assert.match(importSource, /exemptions\/\$\{props\.exemptionUuid\}\/items\/import-preview/);
   assert.match(importSource, /exemptions\/\$\{props\.exemptionUuid\}\/items\/template/);

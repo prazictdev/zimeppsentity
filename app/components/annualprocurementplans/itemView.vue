@@ -253,7 +253,7 @@ const methodLabel = computed(() => {
 
 const unspscLabel = computed(() => {
   const u = props.item.unspsc;
-  if (!u) return null;
+  if (!u) return props.item.unspsc_code || null;
   return u.code ? `${u.code} · ${u.name}` : u.name;
 });
 

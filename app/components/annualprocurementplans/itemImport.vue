@@ -11,7 +11,7 @@
           <div>
             <h3 class="text-lg font-bold">Import items into local draft</h3>
             <p class="mt-1 text-sm text-base-content/60">
-              The file is parsed for review only. Nothing is added to the plan until every row has a UNSPSC commodity and you click Bulk upload.
+              The file is parsed for review only. {{ exemptionUuid ? 'Select a UNSPSC commodity for each row before uploading.' : 'The eight-digit UNSPSC codes from Excel will be uploaded with the items.' }}
             </p>
           </div>
           <button type="button" class="btn btn-circle btn-ghost btn-sm" :disabled="loading" aria-label="Close import" @click="close">
@@ -60,6 +60,8 @@
 </template>
 
 <script setup>
+import { planImportError } from '~/utils/planItemGrid.js'
+
 const props = defineProps({
   planUuid: { type: String, required: true },
   exemptionUuid: { type: String, default: null },
@@ -120,7 +122,7 @@ async function loadIntoDraft() {
     loading.value = false
     close()
   } catch (error) {
-    errorMessage.value = error.data?.message || Object.values(error.data?.errors || {}).flat().join(' ') || 'The file could not be loaded.'
+    errorMessage.value = planImportError(error)
   } finally {
     loading.value = false
   }

@@ -9,7 +9,7 @@
           <div class="font-mono text-xs font-semibold text-base-content/60">{{ item.reference_no || '—' }}</div>
           <div class="line-clamp-1 font-medium" :title="item.description">{{ item.description }}</div>
           <div class="mt-0.5 text-xs text-base-content/50">
-            <span class="font-mono">{{ item.unspsc?.code || 'No UNSPSC' }}</span>
+            <span class="font-mono">{{ item.unspsc?.code || item.unspsc_code || 'No UNSPSC' }}</span>
             <span v-if="item.unspsc?.name"> · {{ item.unspsc.name }}</span>
           </div>
           <div class="mt-1 flex flex-wrap items-center gap-1">
