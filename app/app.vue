@@ -1,8 +1,10 @@
 <template>
   <Html data-theme="procurement">
-  <NuxtLayout>
-    <NuxtPage />
-  </NuxtLayout>
-  <SingleTabGuard />
+  <SystemMaintenanceGate>
+    <NuxtLayout>
+      <NuxtPage />
+    </NuxtLayout>
+    <SingleTabGuard />
+  </SystemMaintenanceGate>
   </Html>
 </template>
