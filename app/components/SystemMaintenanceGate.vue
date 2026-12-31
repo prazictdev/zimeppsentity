@@ -24,17 +24,36 @@ const endsAt = computed(() => maintenance.value?.ends_at
     }).format(new Date(maintenance.value.ends_at)) + ' CAT'
   : '')
 
-let timer
-let checking = false
+let events
+let initialSnapshot
+let newestStatus = 0
 let mounted = false
 let removeResponseHook
 
-async function checkMaintenance() {
-  if (checking) return
-  checking = true
-  clearTimeout(timer)
-  let nextCheck = 15_000
+async function applyStatus(data) {
+  if (!mounted || !data) return
+  const timestamp = Date.parse(data.server_time)
+  if (timestamp < newestStatus) return
+  if (Number.isFinite(timestamp)) newestStatus = timestamp
 
+  const wasActive = maintenance.value?.state === 'active'
+  if (data.state === 'active') maintenance.value = data
+
+  if ((data.state === 'active' && !wasActive) || data.session_expired) {
+    user.value = null
+    await tokenStorage.set(nuxtApp, undefined)
+    await nuxtApp.callHook('sanctum:logout')
+  }
+
+  if (data.state !== 'active' && (wasActive || data.session_expired)) {
+    window.location.replace(config.redirect.onAuthOnly || '/login')
+    return
+  }
+  if (timestamp === newestStatus) maintenance.value = data
+}
+
+async function loadSnapshot() {
+  clearTimeout(initialSnapshot)
   try {
     const bearer = await tokenStorage.get(nuxtApp)
     const { data } = await $fetch('/api/system-maintenance', {
@@ -43,52 +62,29 @@ async function checkMaintenance() {
       timeout: 5000,
       retry: 0,
     })
-    if (!mounted) return
-
-    const wasActive = maintenance.value?.state === 'active'
-    if (data.state === 'active') maintenance.value = data
-
-    if ((data.state === 'active' || data.session_expired) && (user.value || bearer)) {
-      user.value = null
-      await tokenStorage.set(nuxtApp, undefined)
-      await nuxtApp.callHook('sanctum:logout')
-    }
-
-    if (data.state !== 'active' && (wasActive || data.session_expired)) {
-      window.location.replace(config.redirect.onAuthOnly || '/login')
-      return
-    }
-    maintenance.value = data
-
-    const boundary = data.state === 'scheduled' ? data.starts_at : data.state === 'active' ? data.ends_at : null
-    if (boundary) {
-      nextCheck = Math.max(250, Math.min(nextCheck, Date.parse(boundary) - Date.parse(data.server_time)))
-    }
+    await applyStatus(data)
   } catch {
-    // Keep showing a confirmed maintenance notice while the API is unreachable.
-  } finally {
-    checking = false
-    if (mounted) {
-      timer = setTimeout(checkMaintenance, nextCheck)
-    }
+    // Keep a confirmed notice visible until the API or event stream reports recovery.
   }
 }
 
 onMounted(() => {
   mounted = true
   removeResponseHook = nuxtApp.hook('sanctum:error:response', ({ response }) => {
-    if (response?._data?.code === 'SYSTEM_MAINTENANCE') void checkMaintenance()
+    if (response?._data?.code === 'SYSTEM_MAINTENANCE') return applyStatus(response._data.data)
   })
-  void checkMaintenance()
-  window.addEventListener('focus', checkMaintenance)
-  window.addEventListener('online', checkMaintenance)
+  initialSnapshot = setTimeout(loadSnapshot, 3000)
+  events = new EventSource(new URL('/maintenance-events', config.baseUrl))
+  events.addEventListener('open', loadSnapshot)
+  events.addEventListener('maintenance.changed', event => {
+    void applyStatus(JSON.parse(event.data))
+  })
 })
 
 onBeforeUnmount(() => {
   mounted = false
-  clearTimeout(timer)
+  clearTimeout(initialSnapshot)
+  events?.close()
   removeResponseHook?.()
-  window.removeEventListener('focus', checkMaintenance)
-  window.removeEventListener('online', checkMaintenance)
 })
 </script>

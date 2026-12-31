@@ -35,6 +35,10 @@
     </div>
 
     <div class="navbar-end gap-1 sm:gap-2">
+      <NuxtLink to="/helpdesk" aria-label="Help &amp; Support" title="Help &amp; Support" class="btn btn-sm btn-ghost gap-1.5 px-2" active-class="bg-primary/10 text-primary">
+        <Icon name="lucide:circle-help" class="size-4" />
+        <span class="hidden xl:inline">Help &amp; Support</span>
+      </NuxtLink>
       <NotificationsBell />
 
       <div class="dropdown dropdown-end">
