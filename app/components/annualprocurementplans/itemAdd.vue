@@ -14,14 +14,6 @@
           </div>
         </div>
 
-        <div class="border-b border-base-200 px-4 py-4 sm:px-6">
-          <ul class="steps steps-horizontal w-full text-xs sm:text-sm" aria-label="Item upload progress">
-            <li :class="['step', workflowStep >= 1 ? 'step-primary' : '']">Add items &amp; details</li>
-            <li v-if="exemptionMode" :class="['step', workflowStep >= 2 ? 'step-primary' : '']">Match UNSPSC</li>
-            <li :class="['step', workflowStep >= uploadStep ? 'step-primary' : '']">Upload</li>
-          </ul>
-        </div>
-
         <div :class="['p-4 sm:p-6', embedded ? 'min-h-0 flex-1 overflow-auto' : '']">
         <section class="flex flex-col gap-4 rounded-xl border border-base-300 bg-base-200/35 p-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
@@ -50,65 +42,92 @@
         <template v-else>
         <Teleport :to="fullscreenGridHost" :disabled="!fullscreenOpen">
         <div :class="fullscreenOpen ? 'flex h-full min-h-0 flex-col' : ''">
-          <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" :class="fullscreenOpen ? 'mt-0' : ''">
-            <div v-if="showUnspscStep" class="flex flex-wrap items-center gap-2" aria-label="Filter rows by UNSPSC status">
+          <div class="flex flex-wrap items-center justify-between gap-3" :class="{ 'mt-4': !fullscreenOpen }">
+            <div class="flex flex-wrap items-center gap-4 text-sm">
+              <label class="flex items-center gap-2">Rows per page
+                <select v-model.number="pageSize" class="select select-sm w-20">
+                  <option v-for="size in [10, 25, 50, 100]" :key="size" :value="size">{{ size }}</option>
+                </select>
+              </label>
+              <label class="flex cursor-pointer items-center gap-2">
+                <input v-model="errorsOnly" type="checkbox" class="checkbox checkbox-primary checkbox-sm" />
+                Show errors only
+              </label>
+              <button type="button" class="badge gap-1.5 px-3 py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+                :class="issueCount ? 'badge-warning badge-soft cursor-pointer hover:underline' : 'badge-ghost'"
+                :disabled="!issueCount" aria-haspopup="dialog" @click="issuesDialog.showModal()">
+                <Icon :name="issueCount ? 'lucide:circle-alert' : 'lucide:circle-check'" />
+                {{ issueCount }} {{ issueCount === 1 ? 'row with issues' : 'rows with issues' }}
+              </button>
+            </div>
+            <div v-if="showMatching" class="flex flex-wrap items-center gap-2" aria-label="Filter rows by UNSPSC status">
             <span class="text-sm font-medium">Show:</span>
             <button type="button" :class="['btn btn-sm', rowFilter === 'all' ? 'btn-primary' : 'btn-outline']" @click="rowFilter = 'all'">All {{ rows.length }}</button>
             <button type="button" :class="['btn btn-sm', rowFilter === 'unmatched' ? 'btn-warning' : 'btn-outline']" @click="rowFilter = 'unmatched'"><Icon name="lucide:circle-alert" />Unmatched {{ unclassifiedRows }}</button>
             <button type="button" :class="['btn btn-sm', rowFilter === 'matched' ? 'btn-success' : 'btn-outline']" @click="rowFilter = 'matched'"><Icon name="lucide:circle-check" />Matched {{ matchedRows }}</button>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button v-if="exemptionMode && workflowStep === 2" class="btn btn-outline btn-sm" :disabled="submitting || matching || !ready" @click="runServerMatching(rows)"><span v-if="matching" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:sparkles" />{{ matching ? 'Matching…' : `Match ${unclassifiedRows} UNSPSC` }}</button>
-              <button class="btn btn-primary btn-sm" :disabled="submitting || !ready || workflowStep !== uploadStep" @click="openUploadDialog"><Icon name="lucide:cloud-upload" />Upload {{ rows.length }} {{ rows.length === 1 ? 'item' : 'items' }}</button>
+              <button v-if="exemptionMode && showMatching && unclassifiedRows" class="btn btn-outline btn-sm" :disabled="submitting || matching || !ready" @click="runServerMatching(rows)"><span v-if="matching" class="loading loading-spinner loading-xs" /><Icon v-else name="lucide:sparkles" />{{ matching ? 'Matching…' : `Match ${unclassifiedRows} UNSPSC` }}</button>
+              <button class="btn btn-primary btn-sm" :disabled="submitting || !ready || !canUpload" @click="openUploadDialog"><Icon name="lucide:cloud-upload" />Upload {{ rows.length }} {{ rows.length === 1 ? 'item' : 'items' }}</button>
             </div>
           </div>
           <div v-if="uploadReadinessMessage" class="alert alert-warning alert-soft mt-3 py-2 text-sm" role="status">
             <Icon name="lucide:info" />
             <span>{{ uploadReadinessMessage }}</span>
           </div>
-        <fieldset :disabled="submitting" :class="['mt-3 min-h-0 min-w-0 flex-1 overflow-auto rounded-xl border border-base-300', fullscreenOpen ? 'h-full' : 'max-h-[65vh]']">
+        <fieldset ref="gridHost" :disabled="submitting" :class="['mt-3 min-h-0 min-w-0 flex-1 overflow-auto rounded-xl border border-base-300', fullscreenOpen ? 'h-full' : 'max-h-[65vh]']">
           <table class="item-grid table table-sm">
-            <thead><tr><th>Row</th><th>Item summary *</th><th v-if="!exemptionMode || showUnspscStep">UNSPSC *</th><th>Reference</th><th v-for="column in lookupColumns" :key="column.key">{{ column.label }}</th><th>Scope</th><th v-if="exemptionMode">Exemption grounds *</th><th>Qty</th><th>Unit cost</th><th title="Calculated from the bid notice publication date">Quarter (auto)</th><th>Expense</th><th>Award type</th><th>SPOC</th><th v-for="column in dayColumns" :key="column.key" :title="column.help">{{ column.label }}</th><th v-if="showPrequalificationColumn">Pre-qual.</th><th v-if="showEoiColumns">EOI</th><th v-for="column in flagColumns" :key="column.key">{{ column.label }}</th><th v-for="column in displayedDateColumns" :key="column.key">{{ column.label }}</th><th>Service standard</th><th>Messages</th></tr></thead>
+            <thead><tr><th>Row</th><th>Item summary *</th><th v-if="!exemptionMode || showMatching">UNSPSC *</th><th>Reference</th><th v-for="column in lookupColumns" :key="column.key">{{ column.label }}</th><th>Scope</th><th v-if="exemptionMode">Exemption grounds *</th><th>Qty</th><th>Unit cost</th><th title="Calculated from the bid notice publication date">Quarter (auto)</th><th>Expense</th><th>Award type</th><th>SPOC</th><th v-for="column in dayColumns" :key="column.key" :title="column.help">{{ column.label }}</th><th v-if="showPrequalificationColumn">Pre-qual.</th><th v-if="showEoiColumns">EOI</th><th v-for="column in flagColumns" :key="column.key">{{ column.label }}</th><th v-for="column in displayedDateColumns" :key="column.key">{{ column.label }}</th><th>Service standard</th><th>Messages</th></tr></thead>
             <tbody><template v-for="row in visibleRows" :key="row.uuid">
-              <tr :class="['align-top', showUnspscStep && !row.unspsc_id ? 'bg-warning/10' : '']">
+              <tr class="align-top" :data-draft-row="rowNumber(row)" :class="{ 'bg-warning/5': issues.get(row.uuid).flagged }"
+                  @focusin="editingRow = row.uuid"
+                  @focusout="!$event.currentTarget.contains($event.relatedTarget) && (editingRow = null)"
+                  @input="delete rowErrors[row.uuid]">
                 <td><span class="block mb-2">{{ rowNumber(row) }}</span><button type="button" class="btn btn-error btn-outline btn-xs btn-square" aria-label="Delete row" title="Delete row" :disabled="row._sent || submitting" @click="removeRow(row)"><Icon name="lucide:trash-2" /></button></td>
-                <td><textarea v-model="row.description" rows="2" class="textarea w-56" :disabled="row._sent" :aria-label="`Item summary row ${rowNumber(row)}`" maxlength="5000" /><p v-if="rowErrors[row.uuid]" class="mt-1 max-w-56 text-xs text-error">{{ rowErrors[row.uuid] }}</p><p v-if="row.import_warnings?.length" class="mt-1 max-w-56 text-xs text-warning">{{ row.import_warnings.join(' ') }}</p></td>
+                <td>
+                  <textarea v-model="row.description" :aria-invalid="!!issues.get(row.uuid).errors.description" rows="2" class="textarea w-56" :disabled="row._sent" :aria-label="`Item summary row ${rowNumber(row)}`" maxlength="5000" />
+                  <ul class="max-w-56 space-y-1 text-xs text-error">
+                    <li v-for="(message, field) in issues.get(row.uuid).errors" :key="field">{{ message }}</li>
+                    <li v-if="rowErrors[row.uuid]">{{ rowErrors[row.uuid] }}</li>
+                    <li v-for="warning in issues.get(row.uuid).warnings" :key="warning" class="text-base-content">{{ warning.replace(/^Row /, 'Excel row ') }}</li>
+                  </ul>
+                </td>
                 <td v-if="!exemptionMode" class="min-w-36">
                   <input v-model.trim="row.unspsc_code" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8"
                     :aria-label="`UNSPSC code row ${rowNumber(row)}`" placeholder="8 digits" :disabled="row._sent || submitting"
                     class="input w-32 font-mono" :class="{ 'input-error': !validCode(row) }" />
                   <p v-if="!validCode(row)" class="text-xs text-error">Enter 8 digits.</p>
                 </td>
-                <td v-else-if="showUnspscStep" class="min-w-60"><div class="mb-1 max-w-64 text-xs">{{ row.unspsc_label || 'Select a commodity' }}</div><p v-if="row.imported_object_code && !row.unspsc_id && !row.unspsc_code" class="mb-1 text-xs text-warning">Imported code: {{ row.imported_object_code }}. Find the closest commodity from the catalogue.</p><button class="btn btn-outline btn-xs" :disabled="row._sent" @click="openSearch(row)"><Icon name="lucide:search" />Search UNSPSC</button></td>
+                <td v-else-if="showMatching" class="min-w-60"><div class="mb-1 max-w-64 text-xs">{{ row.unspsc_label || 'Select a commodity' }}</div><p v-if="row.imported_object_code && !row.unspsc_id && !row.unspsc_code" class="mb-1 text-xs text-warning">Imported code: {{ row.imported_object_code }}. Find the closest commodity from the catalogue.</p><button class="btn btn-outline btn-xs" :disabled="row._sent" @click="openSearch(row)"><Icon name="lucide:search" />Search UNSPSC</button></td>
                 <td><input v-model="row.reference_no" class="input input-sm w-36" :disabled="row._sent" aria-label="Reference" maxlength="100" /></td>
-                <td v-for="column in lookupColumns" :key="column.key"><select v-model="row[column.key]" class="select select-sm w-44" :disabled="row._sent" :aria-label="column.label"><option :value="null">Select</option><option v-for="option in store[column.list]" :key="option.id" :value="option.id">{{ option.name }}</option></select></td>
-                <td class="min-w-56"><select v-model="row.competition_scope" class="select select-sm w-44" :disabled="row._sent" aria-label="Preferred competition scope"><option value="DOMESTIC">Domestic</option><option value="INTERNATIONAL">International</option></select></td>
+                <td v-for="column in lookupColumns" :key="column.key"><select v-model="row[column.key]" :class="{ 'select-warning': issues.get(row.uuid).warningKeys.includes(column.key) }" class="select select-sm w-44" :disabled="row._sent" :aria-label="column.label"><option :value="null">Select</option><option v-for="option in store[column.list]" :key="option.id" :value="option.id">{{ option.name }}</option></select></td>
+                <td class="min-w-56"><select v-model="row.competition_scope" :aria-invalid="!!issues.get(row.uuid).errors.competition_scope" class="select select-sm w-44" :disabled="row._sent" aria-label="Preferred competition scope"><option value="DOMESTIC">Domestic</option><option value="INTERNATIONAL">International</option></select></td>
                 <td v-if="exemptionMode" class="min-w-64"><div class="mb-2 flex max-w-64 flex-wrap gap-1"><span v-for="ground in row.grounds || []" :key="ground.exemption_type_id" class="badge badge-outline badge-sm">{{ typeName(ground.exemption_type_id) }}</span><span v-if="!row.grounds?.length" class="text-xs text-warning">No grounds selected</span></div><button type="button" class="btn btn-outline btn-xs" :disabled="row._sent" @click="openGrounds(row)"><Icon name="lucide:tags" />Configure grounds</button></td>
-                <td v-for="field in ['quantity', 'unit_cost']" :key="field"><input v-model.number="row[field]" type="number" min="0" step="0.01" class="input input-sm w-28" :disabled="row._sent" :aria-label="field === 'quantity' ? 'Quantity' : 'Unit cost'" /></td>
+                <td v-for="field in ['quantity', 'unit_cost']" :key="field"><input v-model.number="row[field]" :aria-invalid="!!issues.get(row.uuid).errors[field]" type="number" min="0" step="0.01" class="input input-sm w-28" :disabled="row._sent" :aria-label="field === 'quantity' ? 'Quantity' : 'Unit cost'" /></td>
                 <td><span class="badge badge-ghost" :aria-label="`Quarter ${publicationQuarter(row.bid_notice_publication_date) || 'not available'}`">{{ publicationQuarter(row.bid_notice_publication_date) || '—' }}</span></td>
                 <td><select v-model="row.expensecategory" class="select select-sm w-28" :disabled="row._sent" aria-label="Expense"><option>MOOE</option><option>CapEx</option></select></td>
                 <td>
-                  <select v-model="row.award_type" class="select select-sm w-36" :disabled="row._sent" aria-label="Award type">
+                  <select v-model="row.award_type" :aria-invalid="!!issues.get(row.uuid).errors.award_type" class="select select-sm w-36" :disabled="row._sent" aria-label="Award type">
                     <option value="AWARD">Award</option>
                     <option value="FRAMEWORK" :disabled="!planningApplicability(row).frameworkAllowed">Framework</option>
                   </select>
                   <p v-if="invalidFrameworkAward(row)" class="mt-1 text-xs text-error">Select Award for Direct Procurement.</p>
                 </td>
                 <td class="min-w-24 text-center"><input type="checkbox" class="checkbox checkbox-sm" :checked="row.award_type === 'FRAMEWORK' || !!row.spoc" disabled :aria-label="`SPOC row ${rowNumber(row)}`" /><span class="mt-1 block text-xs text-base-content/60">{{ row.award_type === 'FRAMEWORK' || row.spoc ? 'Yes' : 'No' }} (auto)</span></td>
-                <td v-for="column in dayColumns" :key="column.key"><input v-model.number="row[column.key]" type="number" min="0" :max="column.max" :disabled="row._sent" :aria-label="column.label" class="input input-sm w-36" /></td>
+                <td v-for="column in dayColumns" :key="column.key"><input v-model.number="row[column.key]" :aria-invalid="!!issues.get(row.uuid).errors[column.key]" type="number" min="0" :max="column.max" :disabled="row._sent" :aria-label="column.label" class="input input-sm w-36" /></td>
                 <td v-if="showPrequalificationColumn" class="min-w-32 text-center"><input v-if="planningApplicability(row).prequalificationAllowed" v-model="row.pre_qualification" type="checkbox" class="checkbox checkbox-sm" :disabled="row._sent" aria-label="Pre-qualification" /></td>
                 <td v-if="showEoiColumns" class="min-w-24 text-center"><span v-if="planningApplicability(row).eoiRequired" class="badge badge-success badge-soft badge-sm">Required</span></td>
                 <td v-for="column in flagColumns" :key="column.key" class="text-center"><input v-model="row[column.key]" type="checkbox" class="checkbox checkbox-sm" :disabled="row._sent" :aria-label="column.label" /></td>
                 <td v-for="column in displayedDateColumns" :key="column.key" class="min-w-44">
                   <template v-if="!column.eoiOnly || row.eoi">
-                    <input v-if="column.auto" :value="row[column.key]" type="date" readonly :aria-label="column.label" class="input input-sm w-44 bg-base-200" />
-                    <input v-else v-model="row[column.key]" type="date" :min="column.key === 'bid_notice_publication_date' && row.eoi ? bidNoticeMinimumDate(row.eoi_closing_date, row.spoc, publicHolidays) : undefined" :disabled="row._sent" :aria-label="column.label" class="input input-sm w-44" />
+                    <input v-if="column.auto" :value="row[column.key]" :aria-invalid="!!issues.get(row.uuid).errors[column.key]" type="date" readonly :aria-label="column.label" class="input input-sm w-44 bg-base-200" />
+                    <input v-else v-model="row[column.key]" :aria-invalid="!!issues.get(row.uuid).errors[column.key]" type="date" :min="column.key === 'bid_notice_publication_date' && row.eoi ? bidNoticeMinimumDate(row.eoi_closing_date, row.spoc, publicHolidays) : undefined" :disabled="row._sent" :aria-label="column.label" class="input input-sm w-44" />
                   </template>
                 </td>
-                <td><select v-model="row.minimum_service_delivery_standard_id" class="select select-sm w-72" :disabled="row._sent" aria-label="Minimum service delivery standard"><option :value="null">Not applicable</option><option v-for="standard in serviceDeliveryStandards" :key="standard.id" :value="standard.id">{{ standard.name }}</option></select></td>
+                <td><select v-model="row.minimum_service_delivery_standard_id" :class="{ 'select-warning': issues.get(row.uuid).warningKeys.includes('minimum_service_delivery_standard_id') }" class="select select-sm w-72" :disabled="row._sent" aria-label="Minimum service delivery standard"><option :value="null">Not applicable</option><option v-for="standard in serviceDeliveryStandards" :key="standard.id" :value="standard.id">{{ standard.name }}</option></select></td>
                 <td class="text-center"><ProcurementItemsCommentButton v-model="row.comments" :item-title="row.description" /></td>
               </tr>
-            </template><tr v-if="!visibleRows.length"><td :colspan="16 + dayColumns.length + flagColumns.length + displayedDateColumns.length + Number(showPrequalificationColumn) + Number(showEoiColumns) + Number(!exemptionMode || showUnspscStep) + Number(exemptionMode)" class="empty-grid py-16 text-base-content/50">{{ emptyGridMessage }}</td></tr></tbody>
+            </template><tr v-if="!visibleRows.length"><td :colspan="16 + dayColumns.length + flagColumns.length + displayedDateColumns.length + Number(showPrequalificationColumn) + Number(showEoiColumns) + Number(!exemptionMode || showMatching) + Number(exemptionMode)" class="empty-grid py-16 text-base-content/50">{{ emptyGridMessage }}</td></tr></tbody>
           </table>
         </fieldset>
         <div class="mt-3 flex items-center justify-between gap-3"><div class="flex items-center gap-2 text-xs text-base-content/60" role="status"><span v-if="ready" class="status status-success status-xs" />{{ catalogueStatus || saveStatus || 'Preparing your draft…' }}</div><div class="flex items-center gap-2"><button class="btn btn-sm" :disabled="page <= 1 || submitting" @click="page--">Previous</button><span class="text-sm">{{ page }} / {{ lastPage }}</span><button class="btn btn-sm" :disabled="page >= lastPage || submitting" @click="page++">Next</button></div></div>
@@ -117,6 +136,45 @@
         </template>
         </div>
       </div>
+    <dialog ref="issuesDialog" class="modal" aria-label="Draft issues">
+      <div class="modal-box flex max-h-[85vh] w-11/12 max-w-4xl flex-col gap-4 p-5">
+        <header class="flex items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold">Draft issues ({{ issueCount }})</h2>
+            <p class="text-sm text-base-content/70">Select a row number to go to that item in the draft.</p>
+          </div>
+          <button type="button" class="btn btn-circle btn-ghost btn-sm" aria-label="Close issues" @click="issuesDialog.close()">
+            <Icon name="lucide:x" />
+          </button>
+        </header>
+        <div class="min-h-0 overflow-auto rounded-lg border border-base-300">
+          <table class="table table-sm table-pin-rows">
+            <thead><tr><th>Row</th><th class="w-1/3">Item summary</th><th>What to fix</th></tr></thead>
+            <tbody>
+              <tr v-for="entry in issueRows" :key="entry.row.uuid" class="align-top">
+                <th scope="row">
+                  <button type="button" class="link link-primary font-semibold tabular-nums" :disabled="submitting"
+                    :aria-label="`Go to row ${entry.number}`" @click="goToIssue(entry)">{{ entry.number }}</button>
+                </th>
+                <td class="break-words">{{ entry.row.description || 'No summary' }}</td>
+                <td>
+                  <ul class="space-y-1">
+                    <li v-for="(message, field) in entry.errors" :key="field" class="text-error">{{ message }}</li>
+                    <li v-if="rowErrors[entry.row.uuid]" class="text-error">{{ rowErrors[entry.row.uuid] }}</li>
+                    <li v-for="warning in entry.warnings" :key="warning">
+                      <span class="badge badge-warning badge-soft badge-sm">Warning</span>
+                      {{ warning.replace(/^Row /, 'Excel row ') }}
+                    </li>
+                  </ul>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <form method="dialog" class="modal-backdrop"><button>Close</button></form>
+    </dialog>
+
     <dialog ref="fullscreenDialog" class="modal" @cancel.prevent="closeFullscreen" @close="fullscreenOpen = false">
       <div class="modal-box flex h-screen max-h-none w-screen max-w-none flex-col rounded-none p-0">
         <div class="flex shrink-0 items-center justify-between border-b border-base-300 px-4 py-3"><div><h3 class="font-bold">Plan item rows</h3><span class="text-xs text-base-content/60">{{ rows.length }} {{ rows.length === 1 ? 'item' : 'items' }}</span></div><button class="btn btn-circle btn-ghost btn-sm" aria-label="Exit full screen" @click="closeFullscreen"><Icon name="lucide:x" /></button></div>
@@ -190,42 +248,117 @@ const serviceDeliveryStandards = ref([]);
 const ready = ref(false), submitting = ref(false), matching = ref(false), errorMessage = ref(''), notice = ref(''), saveStatus = ref(''), catalogueStatus = ref(''), rowErrors = ref({});
 const exemptionTypes = ref([]), groundDialog = ref(null), groundError = ref('');
 let groundRow = null;
-const uploadStep = computed(() => exemptionMode.value ? 3 : 2);
-const showUnspscStep = computed(() => exemptionMode.value && workflowStep.value >= 2);
+const pageSize = ref(25);
+const errorsOnly = ref(false);
+const editingRow = ref(null);
 const validCode = row => /^[0-9]{8}$/.test(row.unspsc_code);
-const filteredRows = computed(() => rows.value.filter(row => !showUnspscStep.value || rowFilter.value === 'all' || (rowFilter.value === 'unmatched' ? !row.unspsc_id : Boolean(row.unspsc_id))));
-const visibleRows = computed(() => filteredRows.value.slice((page.value - 1) * 25, page.value * 25));
-const lastPage = computed(() => Math.max(1, Math.ceil(filteredRows.value.length / 25)));
 const unclassifiedRows = computed(() => rows.value.filter(row => !row.unspsc_id).length);
 const matchedRows = computed(() => rows.value.length - unclassifiedRows.value);
-const detailIncompleteRows = computed(() => rows.value.filter(row => {
-  const hasPricing = [row.quantity, row.unit_cost].every(value => value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0);
-  const minimumBidNotice = bidNoticeMinimumDate(row.eoi_closing_date, row.spoc, publicHolidays.value);
-  const invalidEoiSchedule = row.eoi && (!row.eoi_publication_date || !row.eoi_closing_date || !row.bid_notice_publication_date || row.bid_notice_publication_date < minimumBidNotice);
-  const hasDeliveryTime = row.lead_time_days !== '' && row.lead_time_days !== null
-    && Number.isInteger(Number(row.lead_time_days)) && Number(row.lead_time_days) >= 0;
-  return (!exemptionMode.value && !validCode(row)) || !row.description?.trim() || !row.competition_scope || !hasDeliveryTime || !hasPricing || invalidEoiSchedule || invalidFrameworkAward(row) || (exemptionMode.value && Boolean(groundsValidationError(row)));
-}).length);
-const workflowStep = computed(() => {
-  if (!rows.value.length || detailIncompleteRows.value) return 1;
-  if (exemptionMode.value && unclassifiedRows.value) return 2;
-  return uploadStep.value;
-});
+
+function detailErrors(row) {
+  const errors = {};
+  if (!row.description?.trim()) errors.description = 'Enter an item summary.';
+  if (!exemptionMode.value && !validCode(row)) errors.unspsc_code = 'Enter an eight-digit UNSPSC code.';
+  if (!['DOMESTIC', 'INTERNATIONAL'].includes(row.competition_scope)) errors.competition_scope = 'Select domestic or international scope.';
+  if (invalidFrameworkAward(row)) errors.award_type = 'Select Award for Direct Procurement.';
+  const days = row.lead_time_days;
+  if (days === '' || days == null || !Number.isInteger(Number(days)) || Number(days) < 0) {
+    errors.lead_time_days = 'Enter delivery days as a whole number of zero or more.';
+  }
+  for (const [key, label] of [['quantity', 'quantity'], ['unit_cost', 'unit cost']]) {
+    const value = row[key];
+    if (value === '' || value == null || !Number.isFinite(Number(value)) || Number(value) < 0) errors[key] = `Enter a ${label} of zero or more.`;
+  }
+  if (row.eoi) {
+    if (!row.eoi_publication_date || !row.eoi_closing_date) errors.eoi_publication_date = 'Enter the EOI publication date to calculate closing.';
+    if (!row.bid_notice_publication_date) errors.bid_notice_publication_date = 'Enter the bid notice publication date.';
+    else if (row.eoi_closing_date) {
+      const minimum = bidNoticeMinimumDate(row.eoi_closing_date, row.spoc, publicHolidays.value);
+      if (row.bid_notice_publication_date < minimum) errors.bid_notice_publication_date = `Choose a bid notice date on or after ${minimum}.`;
+    }
+  }
+  if (exemptionMode.value) {
+    const message = groundsValidationError(row);
+    if (message) errors.grounds = message;
+  }
+  return errors;
+}
+
+// Existing drafts store the importer's warning text without field identifiers.
+const warningFields = {
+  'procurement method': 'procurementmethod_id',
+  'procurement group': 'procurementgroup_id',
+  'source of funds': 'sourceoffunds_id',
+  'unit of measure': 'unitofmeasure_id',
+  'minimum service delivery standard': 'minimum_service_delivery_standard_id',
+  'competition scope': 'competition_scope',
+  'expected delivery': 'lead_time_days',
+};
+function remainingWarnings(row, warningKeys) {
+  return (row.import_warnings || []).filter(message => {
+    const text = message.replace(/^Row \d+: /, '');
+    const field = Object.entries(warningFields).find(([label]) => text.startsWith(label + ' '))?.[1];
+    if (!field) return true;
+    if (row[field] != null && row[field] !== '') return false;
+    warningKeys.push(field);
+    return true;
+  });
+}
+const issues = computed(() => new Map(rows.value.map(row => {
+  const errors = detailErrors(row);
+  const warningKeys = [];
+  const warnings = remainingWarnings(row, warningKeys);
+  const incomplete = Object.keys(errors).length > 0;
+  if (exemptionMode.value && !row.unspsc_id) errors.unspsc_id = 'Select a UNSPSC commodity.';
+  const flagged = incomplete || !!errors.unspsc_id || !!warnings.length || !!rowErrors.value[row.uuid];
+  return [row.uuid, { errors, warnings, warningKeys, incomplete, flagged }];
+})));
+const detailIncompleteRows = computed(() => rows.value.filter(row => issues.value.get(row.uuid).incomplete).length);
+const showMatching = computed(() => exemptionMode.value && !detailIncompleteRows.value);
+const canUpload = computed(() => rows.value.length > 0 && !detailIncompleteRows.value && (!exemptionMode.value || !unclassifiedRows.value));
 const uploadReadinessMessage = computed(() => {
-  if (workflowStep.value === 1) return exemptionMode.value
-    ? 'Complete every required item detail and configure the exemption grounds before uploading.'
-    : 'Complete every required item detail before uploading.';
-  if (exemptionMode.value && workflowStep.value === 2) return 'Assign a UNSPSC commodity to every item before uploading.';
+  const count = detailIncompleteRows.value;
+  if (count) return `${count} ${count === 1 ? 'row needs' : 'rows need'} corrections before upload.${errorsOnly.value ? ' Review the highlighted fields and any import warnings below.' : ' Select “Show errors only” to review the highlighted fields.'}`;
+  if (exemptionMode.value && unclassifiedRows.value) return 'Assign a UNSPSC commodity to every item before uploading.';
   return '';
 });
+const matchingRows = computed(() => rows.value.filter(row => !showMatching.value || rowFilter.value === 'all' || (rowFilter.value === 'unmatched' ? !row.unspsc_id : Boolean(row.unspsc_id))));
+const issuesDialog = ref(null);
+const gridHost = ref(null);
+const issueRows = computed(() => rows.value.flatMap((row, index) => {
+  const issue = issues.value.get(row.uuid);
+  return issue.flagged ? [{ row, number: index + 1, ...issue }] : [];
+}));
+const issueCount = computed(() => issueRows.value.length);
+
+async function goToIssue(entry) {
+  issuesDialog.value.close();
+  if (!filteredRows.value.includes(entry.row)) rowFilter.value = 'all';
+  const index = filteredRows.value.indexOf(entry.row);
+  if (index < 0) return;
+  page.value = Math.floor(index / pageSize.value) + 1;
+  await nextTick();
+  const tr = gridHost.value?.querySelector(`[data-draft-row="${entry.number}"]`);
+  const target = tr?.querySelector('[aria-invalid="true"], .input-error, .select-warning') || tr?.querySelector('textarea');
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: 'center', inline: 'nearest' });
+}
+// Keep the active input mounted until focus leaves the row, even after the first valid keystroke.
+const filteredRows = computed(() => errorsOnly.value
+  ? matchingRows.value.filter(row => issues.value.get(row.uuid).flagged || editingRow.value === row.uuid)
+  : matchingRows.value);
+const visibleRows = computed(() => filteredRows.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value));
+const lastPage = computed(() => Math.max(1, Math.ceil(filteredRows.value.length / pageSize.value)));
 const unsavedRows = computed(() => rows.value.filter(row => !row._sent));
 const emptyGridMessage = computed(() => {
   if (!rows.value.length) return 'Choose how many rows you need and click Add rows.';
+  if (errorsOnly.value) return 'No errors or warnings in these rows.';
   if (rowFilter.value === 'unmatched') return 'Every draft row has a UNSPSC match.';
   if (rowFilter.value === 'matched') return 'No draft rows have a UNSPSC match yet.';
   return 'No rows to display.';
 });
-watch(rowFilter, () => { page.value = 1; });
+watch([rowFilter, pageSize, errorsOnly], () => { page.value = 1; editingRow.value = null; }, { flush: 'sync' });
+watch(lastPage, last => { page.value = Math.min(page.value, last); });
 const lookupColumns = [
   { key: 'procurementmethod_id', list: 'procurementmethods', label: 'Method' }, { key: 'procurementgroup_id', list: 'procurementgroups', label: 'Group' },
   { key: 'sourceoffunds_id', list: 'sourceoffunds', label: 'Source of funds' }, { key: 'unitofmeasure_id', list: 'unitofmeasures', label: 'Unit' },
@@ -378,7 +511,8 @@ async function importRows(importedRows, warnings = []) {
     _sent: false,
   }));
   rows.value.push(...prepared);
-  page.value = Math.floor(firstImportedIndex / 25) + 1;
+  errorsOnly.value = false; rowFilter.value = 'all';
+  page.value = Math.floor(firstImportedIndex / pageSize.value) + 1;
   errorMessage.value = '';
   notice.value = `${prepared.length} rows loaded into this browser. ${exemptionMode.value ? 'Assign a UNSPSC commodity to every row before bulk upload.' : 'Review the UNSPSC codes before uploading.'}${warnings.length ? ` ${warnings.length} lookup warning(s) need review.` : ''}`;
   saveDraft();
@@ -426,7 +560,7 @@ async function openFullscreen() { fullscreenOpen.value = true; await nextTick();
 function closeFullscreen() { fullscreenDialog.value?.close(); fullscreenOpen.value = false; }
 function openAddItems() { if (ready.value && !submitting.value) addItemsDialog.value?.showModal(); }
 function closeAddItems() { addItemsDialog.value?.close(); }
-function openUploadDialog() { if (workflowStep.value === uploadStep.value && !submitting.value) { errorMessage.value = ''; uploadDialog.value?.showModal(); } }
+function openUploadDialog() { if (canUpload.value && !submitting.value) { errorMessage.value = ''; uploadDialog.value?.showModal(); } }
 function closeUploadDialog() { if (!submitting.value) uploadDialog.value?.close(); }
 function openDeleteAll() { if (unsavedRows.value.length && !submitting.value) deleteAllDialog.value.showModal(); }
 function closeDeleteAll() { deleteAllDialog.value?.close(); }
@@ -444,22 +578,13 @@ function deleteAllUnsaved() {
 async function upload() {
   if (submitting.value || !rows.value.length) return;
   rowErrors.value = {}; errorMessage.value = ''; notice.value = '';
-  for (const row of rows.value) {
-    if (!row.description.trim()) rowErrors.value[row.uuid] = 'Enter a description.';
-    else if (!exemptionMode.value && !validCode(row)) rowErrors.value[row.uuid] = 'Enter an eight-digit UNSPSC code.';
-    else if (exemptionMode.value && !row.unspsc_id) rowErrors.value[row.uuid] = 'Select a UNSPSC commodity.';
-    else if (!['DOMESTIC', 'INTERNATIONAL'].includes(row.competition_scope)) rowErrors.value[row.uuid] = 'Select whether competition is domestic or international.';
-    else if (invalidFrameworkAward(row)) rowErrors.value[row.uuid] = 'Select Award for Direct Procurement.';
-    else if (row.lead_time_days === '' || row.lead_time_days === null || !Number.isInteger(Number(row.lead_time_days)) || Number(row.lead_time_days) < 0) rowErrors.value[row.uuid] = 'Enter the expected delivery / completion time as a whole number of days.';
-    else if (![row.quantity, row.unit_cost].every(value => value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0)) rowErrors.value[row.uuid] = 'Quantity and unit cost must be zero or greater.';
-    else if (row.eoi && !row.eoi_publication_date) rowErrors.value[row.uuid] = 'Enter the EOI publication date; the closing date is calculated automatically.';
-    else if (row.eoi && !row.bid_notice_publication_date) rowErrors.value[row.uuid] = 'Enter the bid notice publication date.';
-    else if (row.eoi && row.bid_notice_publication_date < bidNoticeMinimumDate(row.eoi_closing_date, row.spoc, publicHolidays.value)) rowErrors.value[row.uuid] = row.spoc
-      ? `Bid notice publication must be at least 10 working days after the EOI closing date (${row.eoi_closing_date}).`
-      : `Bid notice publication cannot be before the EOI closing date (${row.eoi_closing_date}).`;
-    else if (exemptionMode.value && groundsValidationError(row)) rowErrors.value[row.uuid] = groundsValidationError(row);
+  if (!canUpload.value) {
+    rowFilter.value = 'all';
+    errorsOnly.value = true;
+    page.value = 1;
+    errorMessage.value = 'Correct the highlighted rows before uploading.';
+    return;
   }
-  if (Object.keys(rowErrors.value).length) { rowFilter.value = 'all'; page.value = Math.floor(rows.value.findIndex(row => rowErrors.value[row.uuid]) / 25) + 1; errorMessage.value = 'Correct the highlighted rows before uploading.'; return; }
   if (!saveDraft()) return;
   submitting.value = true; const total = rows.value.length; const uploadPlan = props.planUuid;
   try {
@@ -481,7 +606,16 @@ async function upload() {
     emit('uploaded', total);
   } catch (error) {
     errorMessage.value = error.data?.message || error.message || 'Upload interrupted. Retry to continue with your saved rows.';
-    for (const [path, messages] of Object.entries(error.data?.errors || {})) { const index = Number(path.split('.')[1]); if (rows.value[index]) rowErrors.value[rows.value[index].uuid] = messages.join(' '); }
+    for (const [path, messages] of Object.entries(error.data?.errors || {})) {
+      const index = Number(path.split('.')[1]);
+      if (!rows.value[index]) continue;
+      const uuid = rows.value[index].uuid;
+      rowErrors.value[uuid] = [rowErrors.value[uuid], ...messages].filter(Boolean).join(' ');
+    }
+    if (Object.keys(rowErrors.value).length) {
+      rowFilter.value = 'all';
+      errorsOnly.value = true;
+    }
     page.value = 1;
   } finally {
     submitting.value = false;
@@ -521,6 +655,11 @@ watch(() => [props.planUuid, props.exemptionUuid, props.supplementUuid, currentU
   width: max-content;
   border-collapse: separate;
   border-spacing: 0;
+}
+
+.item-grid [aria-invalid="true"] {
+  border-color: var(--color-error);
+  background-color: color-mix(in srgb, var(--color-error) 5%, var(--color-base-100));
 }
 
 .item-grid th {
